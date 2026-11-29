@@ -5,15 +5,39 @@ const CATS=[
  {k:'4',n:'Vierer',s:'up'},{k:'5',n:'Fünfer',s:'up'},{k:'6',n:'Sechser',s:'up'},
  {k:'p3',n:'Dreierpasch',s:'low'},{k:'p4',n:'Viererpasch',s:'low'},{k:'fh',n:'Full House',s:'low'},
  {k:'ks',n:'Kleine Straße',s:'low'},{k:'gs',n:'Große Straße',s:'low'},{k:'p5',n:'Würfelpoker',s:'low'},{k:'ch',n:'Chance',s:'low'}];
+const NAME=Object.fromEntries(CATS.map(c=>[c.k,c.n]));
 const PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
 const ORIENT={1:[0,0],6:[0,180],3:[0,-90],4:[0,90],2:[-90,0],5:[90,0]};
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clone=o=>JSON.parse(JSON.stringify(o));
+const rnd=()=>1+Math.floor(Math.random()*6);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const fmt=n=>(Math.round(n*10)/10).toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1});
+const score=WPSolver.score;
 
-let st,undoSnap=null;
+const prefs=Object.assign({snd:true,hap:true,plus:false,tip:false,tab:'game',me:'Ich'},store.get('wp-prefs')||{});
+const savePrefs=()=>store.set('wp-prefs',prefs);
+
+/* ---------- Spielstand ----------
+   Klassisch ('wp-game') und Extras ('wp-game-plus') sind getrennte Spiele.
+   Ein Spiel hat immer eine Spielerliste; klassisch ist es genau einer. */
+function fresh(names){return{id:uid(),dice:[1,2,3,4,5].map(rnd),held:[0,0,0,0,0],left:3,cur:0,players:names.map(n=>({name:n,sc:{}}))}}
+const gameKey=()=>prefs.plus?'wp-game-plus':'wp-game';
+function loadGame(){
+ let g=store.get(gameKey());
+ if(g&&!g.players)g={id:uid(),dice:g.dice,held:g.held,left:g.left,cur:0,players:[{name:prefs.me,sc:g.sc||{}}]};
+ return g||fresh([prefs.me]);
+}
+let st=loadGame(),undoSnap=null;
 const spins=[0,0,0,0,0],tilt=[0,0,0,0,0];
-function fresh(){return{dice:[1,2,3,4,5].map(()=>1+Math.floor(Math.random()*6)),held:[0,0,0,0,0],left:3,sc:{}}}
-st=store.get('wp-game')||fresh();
-const prefs=Object.assign({snd:true,hap:true},store.get('wp-prefs')||{});
+const sc=()=>st.players[st.cur].sc;
+const full=s=>Object.keys(s).length===CATS.length;
+const upSum=s=>CATS.filter(c=>c.s==='up').reduce((a,c)=>a+(s[c.k]||0),0);
+const lowSum=s=>CATS.filter(c=>c.s==='low').reduce((a,c)=>a+(s[c.k]||0),0);
+const bonus=s=>upSum(s)>=63?35:0;
+const total=s=>upSum(s)+bonus(s)+lowSum(s);
+const multi=()=>prefs.plus&&st.players.length>1;
 
 /* ---------- Würfel bauen ---------- */
 const diceEl=$('dice');
@@ -30,52 +54,34 @@ function orient(i,animate){
  if(!animate){cube.offsetWidth;cube.style.transition=''}
 }
 
-/* ---------- Wertung ---------- */
-function score(k,d){
- const c=[0,0,0,0,0,0,0];d.forEach(v=>c[v]++);const sum=d.reduce((a,b)=>a+b,0);
- const has=s=>s.every(v=>c[v]>0);
- if('123456'.includes(k))return c[+k]*+k;
- switch(k){
-  case'p3':return c.some(n=>n>=3)?sum:0;
-  case'p4':return c.some(n=>n>=4)?sum:0;
-  case'fh':return c.includes(3)&&c.includes(2)?25:0;
-  case'ks':return has([1,2,3,4])||has([2,3,4,5])||has([3,4,5,6])?30:0;
-  case'gs':return has([1,2,3,4,5])||has([2,3,4,5,6])?40:0;
-  case'p5':return c.includes(5)?50:0;
-  case'ch':return sum;
- }
-}
-const upSum=()=>CATS.filter(c=>c.s==='up').reduce((a,c)=>a+(st.sc[c.k]||0),0);
-const lowSum=()=>CATS.filter(c=>c.s==='low').reduce((a,c)=>a+(st.sc[c.k]||0),0);
-const bonus=()=>upSum()>=63?35:0;
-const total=()=>upSum()+bonus()+lowSum();
-
 /* ---------- Block bauen ---------- */
 const rowHTML=c=>`<button class="row" id="r-${c.k}" data-k="${c.k}"><span>${c.n}</span><span class="v"></span></button>`;
 $('up').innerHTML=CATS.filter(c=>c.s==='up').map(rowHTML).join('');
 $('low').innerHTML=CATS.filter(c=>c.s==='low').map(rowHTML).join('');
 
 function render(){
- const rolled=st.left<3;
+ const rolled=st.left<3,s=sc();
  CATS.forEach(c=>{
-  const r=$('r-'+c.k),v=r.querySelector('.v'),done=c.k in st.sc;
+  const r=$('r-'+c.k),v=r.querySelector('.v'),done=c.k in s;
   r.className='row';
-  if(done){r.classList.add('done');v.textContent=st.sc[c.k]}
+  if(done){r.classList.add('done');v.textContent=s[c.k]}
   else if(rolled){const p=score(c.k,st.dice);r.classList.add('open');if(!p)r.classList.add('zero');v.textContent=p||'–'}
   else{r.classList.add('idle');v.textContent='·'}
  });
- const u=upSum();
+ const u=upSum(s);
  $('bonus').textContent=u>=63?'+35':`${u} / 63`;
  $('bonusbar').style.width=Math.min(100,u/63*100)+'%';
- $('total').textContent=total();
- const best=store.get('wp-best');$('best').textContent=best?`Bestwert: ${best}`:'';
+ $('total').textContent=total(s);
+ const best=store.get('wp-best');$('best').textContent=!prefs.plus&&best?`Bestwert: ${best}`:'';
  dieEls.forEach((el,i)=>{el.classList.toggle('held',!!st.held[i]);el.classList.toggle('fresh',!rolled);el.setAttribute('aria-pressed',!!st.held[i]);el.setAttribute('aria-label',`Würfel ${i+1}: ${st.dice[i]}${st.held[i]?', gehalten':''}`)});
  const rb=$('roll');
  rb.disabled=st.left===0;
  rb.innerHTML=st.left===0?'Feld wählen<small>keine Würfe mehr</small>':`Würfeln<small>${st.left===3?'3 Würfe übrig':st.left===1?'letzter Wurf':'noch 2 Würfe'}</small>`;
  $('undo').disabled=!undoSnap;
- $('hint').textContent=!rolled?(Object.keys(st.sc).length?'Neue Runde – würfeln!':'Tippe auf „Würfeln“, um zu starten'):st.left?'Würfel antippen zum Festhalten':'Wähle ein Feld im Block';
- store.set('wp-game',st);
+ const who=multi()?`${st.players[st.cur].name}: `:'';
+ $('hint').textContent=st.players.every(p=>full(p.sc))?'Spiel vorbei':who+(!rolled?(Object.keys(s).length||multi()?(multi()?'du bist dran – würfeln!':'Neue Runde – würfeln!'):'Tippe auf „Würfeln“, um zu starten'):st.left?'Würfel antippen zum Festhalten':'Wähle ein Feld im Block');
+ renderPlayers();renderAdvice();
+ store.set(gameKey(),st);
 }
 
 /* ---------- Haptik ---------- */
@@ -117,14 +123,14 @@ function tickFx(){
  raf=parts.length?requestAnimationFrame(tickFx):0;
  if(!raf)cx.clearRect(0,0,innerWidth,innerHeight);
 }
-let tt;function toast(t){const el=$('toast');el.textContent=t;el.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('show'),1600)}
+let tt;function toast(t,ms=1600){const el=$('toast');el.textContent=t;el.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('show'),ms)}
 
 /* ---------- Aktionen ---------- */
 function roll(){
  if(st.left===0)return;
  audio();
  undoSnap=null;
- st.dice=st.dice.map((v,i)=>st.held[i]?v:1+Math.floor(Math.random()*6));
+ st.dice=st.dice.map((v,i)=>st.held[i]?v:rnd());
  st.left--;
  st.dice.forEach((v,i)=>{
   if(st.held[i])return;
@@ -135,11 +141,12 @@ function roll(){
  buzzPattern([0,180,420,640]);
  [0,.12,.2,.35,.42,.62,.75].forEach((t,j)=>clack(t,j<3?.55:.35,j<3?1600:2200));
  render();
+ const s=sc();
  setTimeout(()=>{
   const c=[0,0,0,0,0,0,0];st.dice.forEach(v=>c[v]++);
-  if(c.includes(5)&&!('p5' in st.sc)){toast('Würfelpoker!');confetti(180);chime();buzzPattern([0,90,180])}
-  else if(score('gs',st.dice)&&!('gs' in st.sc))toast('Große Straße!');
-  else if(score('fh',st.dice)&&!('fh' in st.sc))toast('Full House!');
+  if(c.includes(5)&&!('p5' in s)){toast('Würfelpoker!');confetti(180);chime();buzzPattern([0,90,180])}
+  else if(score('gs',st.dice)&&!('gs' in s))toast('Große Straße!');
+  else if(score('fh',st.dice)&&!('fh' in s))toast('Full House!');
  },950);
 }
 function hold(i){
@@ -147,42 +154,301 @@ function hold(i){
  st.held[i]=st.held[i]?0:1;buzz(10);clack(0,.25,2600);render();
 }
 function pick(k){
- if(st.left===3||k in st.sc)return;
- undoSnap=JSON.parse(JSON.stringify(st));
- const v=score(k,st.dice),upBefore=upSum();
- st.sc[k]=v;st.left=3;st.held=[0,0,0,0,0];
+ const s=sc();
+ if(st.left===3||k in s)return;
+ undoSnap=clone(st);
+ const v=score(k,st.dice),upBefore=upSum(s),name=st.players[st.cur].name;
+ s[k]=v;st.left=3;st.held=[0,0,0,0,0];
+ const switched=multi();
+ if(switched)st.cur=(st.cur+1)%st.players.length;
  const r=$('r-'+k);r.classList.remove('flash');r.offsetWidth;
- render();r.classList.add('flash');
+ render();if(!switched)r.classList.add('flash');
  if(v){buzzPattern([0,80]);chime()}else buzz(20);
- if(upBefore<63&&upSum()>=63){toast('Bonus +35!');confetti(90)}
- if(Object.keys(st.sc).length===CATS.length)setTimeout(finish,700);
+ const gotBonus=upBefore<63&&upSum(s)>=63;
+ if(gotBonus){toast(switched?`${name}: Bonus +35!`:'Bonus +35!');confetti(90)}
+ if(st.players.every(p=>full(p.sc)))setTimeout(finish,700);
+ else if(switched){const g=st.id,c=st.cur;setTimeout(()=>{if(st.id===g&&st.cur===c&&st.left===3&&!$('v-game').hidden)toast(`${st.players[c].name} ist dran`)},gotBonus?1700:250)}
 }
 function undo(){if(!undoSnap)return;st=undoSnap;undoSnap=null;buzz(10);render()}
-function finish(){
- const t=total(),best=store.get('wp-best')||0;
- $('final').textContent=t;
- $('finalmsg').textContent=t>best?(best?`Neuer Bestwert! Vorher: ${best}`:'Dein erster Bestwert!'):`Bestwert: ${best}`;
- if(t>best){store.set('wp-best',t);confetti(200);chime()}
- undoSnap=null;$('over').classList.add('show');
+
+/* ---------- Historie ---------- */
+const hist=()=>store.get('wp-hist')||[];
+function record(players,src,id){
+ const h=hist();if(h.some(e=>e.id===id))return;
+ h.unshift({id,t:Date.now(),src,p:players.map(p=>({n:p.name,sc:p.sc,tot:total(p.sc)}))});
+ store.set('wp-hist',h.slice(0,1000));
 }
-function newGame(){st=fresh();undoSnap=null;$('over').classList.remove('show');st.dice.forEach((_,i)=>orient(i,false));render()}
+function leaderboard(){
+ const all=[];hist().forEach(g=>g.p.forEach(p=>all.push({n:p.n,tot:p.tot,t:g.t,src:g.src})));
+ return all.sort((a,b)=>b.tot-a.tot||a.t-b.t);
+}
+
+function finish(){
+ const isNew=!st.recorded;
+ record(st.players,prefs.plus?'plus':'classic',st.id);st.recorded=true;store.set(gameKey(),st);
+ undoSnap=null;
+ const rank=$('rank');
+ if(!prefs.plus){
+  const t=total(sc()),best=store.get('wp-best')||0;
+  $('final').textContent=t;
+  $('finalmsg').textContent=t>best?(best?`Neuer Bestwert! Vorher: ${best}`:'Dein erster Bestwert!'):`Bestwert: ${best}`;
+  if(t>best){store.set('wp-best',t);confetti(200);chime()}
+  rank.hidden=true;
+ }else{
+  const ps=st.players.map(p=>({n:p.name,t:total(p.sc)})).sort((a,b)=>b.t-a.t);
+  $('final').textContent=ps[0].t;
+  if(ps.length>1){
+   const winners=ps.filter(p=>p.t===ps[0].t);
+   $('finalmsg').textContent=winners.length>1?`Unentschieden: ${winners.map(p=>p.n).join(' & ')}`:`${ps[0].n} gewinnt!`;
+   rank.innerHTML=ps.map(p=>`<li><span>${esc(p.n)}</span><b>${p.t}</b></li>`).join('');rank.hidden=false;
+  }else{
+   const lb=leaderboard(),pos=lb.findIndex(e=>e.tot===ps[0].t)+1;
+   $('finalmsg').textContent=pos===1?'Platz 1 der Bestenliste!':`Platz ${pos} der Bestenliste`;
+   rank.hidden=true;
+  }
+  if(isNew){confetti(200);chime()}
+ }
+ $('over').classList.add('show');
+}
+function newGame(names){st=fresh(names||st.players.map(p=>p.name));undoSnap=null;$('over').classList.remove('show');st.dice.forEach((_,i)=>orient(i,false));render()}
 
 $('roll').addEventListener('click',roll);
 $('undo').addEventListener('click',undo);
 $('again').addEventListener('click',()=>{buzz(10);newGame()});
 diceEl.addEventListener('click',e=>{const d=e.target.closest('.die');if(d)hold(+d.dataset.i)});
 document.querySelector('.sheet').addEventListener('click',e=>{const r=e.target.closest('.row');if(r)pick(r.dataset.k)});
-function setPref(k,btn){prefs[k]=!prefs[k];btn.setAttribute('aria-pressed',prefs[k]);store.set('wp-prefs',prefs);if(k==='hap'&&prefs.hap)buzz(12)}
+function setPref(k,btn){prefs[k]=!prefs[k];btn.setAttribute('aria-pressed',prefs[k]);savePrefs();if(k==='hap'&&prefs.hap)buzz(12)}
 $('snd').addEventListener('click',e=>setPref('snd',e.currentTarget));
 $('hap').addEventListener('click',e=>setPref('hap',e.currentTarget));
 $('snd').setAttribute('aria-pressed',prefs.snd);$('hap').setAttribute('aria-pressed',prefs.hap);
 
+/* ---------- Extras: Modus und Tabs ---------- */
+function applyMode(){
+ $('mode').setAttribute('aria-pressed',prefs.plus);
+ $('tabs').hidden=!prefs.plus;$('players').hidden=!prefs.plus;$('tip').hidden=!prefs.plus;
+ $('tip').setAttribute('aria-pressed',prefs.tip);
+ showTab(prefs.plus?prefs.tab:'game');
+}
+function setMode(on){
+ store.set(gameKey(),st);
+ prefs.plus=on;savePrefs();
+ st=loadGame();undoSnap=null;$('over').classList.remove('show');
+ st.dice.forEach((_,i)=>orient(i,false));
+ applyMode();render();buzz(10);
+ if(st.players.every(p=>full(p.sc)))finish();
+}
+$('mode').addEventListener('click',()=>setMode(!prefs.plus));
+function showTab(t){
+ ['game','pad','hist','top'].forEach(v=>{$('v-'+v).hidden=v!==t});
+ document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));
+ if(t==='pad')renderPad();if(t==='hist')renderHist();if(t==='top')renderTop();
+}
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;prefs.tab=b.dataset.tab;savePrefs();buzz(8);showTab(prefs.tab)});
+
+/* ---------- Extras: Spieler ---------- */
+function renderPlayers(){
+ if(!prefs.plus)return;
+ $('players').innerHTML=st.players.map((p,i)=>`<span class="chip${i===st.cur&&st.players.length>1?' on':''}">${esc(p.name)} <b>${total(p.sc)}</b></span>`).join('')
+  +`<button class="chip add" id="newgame">Neues Spiel</button>`;
+}
+$('players').addEventListener('click',e=>{
+ if(!e.target.closest('#newgame'))return;
+ const running=st.players.some(p=>Object.keys(p.sc).length)&&!st.players.every(p=>full(p.sc));
+ if(running&&!confirm('Laufendes Spiel abbrechen? Es wird nicht in der Historie gespeichert.'))return;
+ openSetup('Neues Spiel',st.players.map(p=>p.name),names=>newGame(names));
+});
+
+let setupCb=null;
+function openSetup(title,names,cb){
+ $('setupt').textContent=title;setupCb=cb;
+ $('names').innerHTML='';(names.length?names:[prefs.me]).forEach(addName);
+ $('setup').classList.add('show');
+}
+function addName(v){
+ const box=$('names');if(box.children.length>=6)return;
+ const d=document.createElement('div');d.className='nm';
+ d.innerHTML=`<input maxlength="16" autocomplete="off" aria-label="Name"><button class="btn" aria-label="Spieler entfernen">✕</button>`;
+ d.querySelector('input').value=v||`Spieler ${box.children.length+1}`;
+ box.appendChild(d);$('addp').disabled=box.children.length>=6;
+}
+$('names').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&$('names').children.length>1){b.parentElement.remove();$('addp').disabled=false}});
+$('addp').addEventListener('click',()=>{addName('');const ins=$('names').querySelectorAll('input');ins[ins.length-1].select()});
+$('setupx').addEventListener('click',()=>$('setup').classList.remove('show'));
+$('go').addEventListener('click',()=>{
+ const names=[...$('names').querySelectorAll('input')].map((i,n)=>i.value.trim()||`Spieler ${n+1}`);
+ prefs.me=names[0];savePrefs();
+ $('setup').classList.remove('show');buzz(10);
+ if(setupCb)setupCb(names);
+});
+
+/* ---------- Extras: Tipp (optimale Strategie) ---------- */
+let TAB=null,tabP=null,tabErr=false;
+function loadTable(){
+ if(!tabP)tabP=fetch('strategy.bin').then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer()})
+  .then(b=>{TAB=new Uint16Array(b);tabErr=false}).catch(e=>{tabP=null;tabErr=true;throw e});
+ return tabP;
+}
+const E=i=>TAB[i]/WPSolver.SCALE;
+const faces=a=>a.slice().sort((x,y)=>y-x).join(' · ');
+// Ergebnis: {main, sub, keep (Würfelwerte oder null), pickK}
+function adviceFor(s,dice,left){
+ const base=total(s);
+ if(left===3){
+  const ev=WPSolver.expected(s,E);
+  return{main:'Würfeln',sub:`Erwarteter Endstand bei bestem Spiel: Ø ${fmt(base+ev)}`};
+ }
+ const a=WPSolver.advise(s,dice,left,E);
+ const opt=[];
+ if(a.keeps)a.keeps.forEach(k=>opt.push(k.keep.length===5?{pick:a.picks[0],v:k.v}:{keep:k.keep,v:k.v}));
+ else a.picks.forEach(p=>opt.push({pick:p,v:p.v}));
+ // „alle behalten“ und „jetzt eintragen“ sind dasselbe – Dubletten raus
+ const seen=new Set(),list=opt.filter(o=>{const id=o.pick?'p':o.keep.join('');if(seen.has(id))return false;seen.add(id);return true});
+ const say=o=>o.pick?`${NAME[o.pick.k]} eintragen (${o.pick.pts})`:o.keep.length?`${faces(o.keep)} behalten`:'alle neu würfeln';
+ const b=list[0],alt=list[1];
+ return{
+  main:'Tipp: '+(b.pick?say(b):b.keep.length?`${faces(b.keep)} behalten, Rest neu würfeln`:'alle neu würfeln'),
+  sub:`Ø Endstand ${fmt(base+b.v)}`+(alt?` · danach: ${say(alt)} (−${fmt(b.v-alt.v)})`:''),
+  keep:b.keep||null,pickK:b.pick?b.pick.k:null};
+}
+// Welche Würfel (Positionen) entsprechen den Werten? Gehaltene zuerst.
+function keepPositions(dice,keep,held){
+ const pos=[],used=new Set();
+ keep.forEach(v=>{
+  let i=dice.findIndex((d,j)=>d===v&&!used.has(j)&&held&&held[j]);
+  if(i<0)i=dice.findIndex((d,j)=>d===v&&!used.has(j));
+  used.add(i);pos.push(i);
+ });
+ return pos;
+}
+let advKeep=null;
+function renderAdvice(){
+ const box=$('advice'),on=prefs.plus&&prefs.tip;
+ dieEls.forEach(el=>{el.classList.remove('adv');el.querySelector('.tag').textContent='gehalten'});
+ document.querySelectorAll('.row.adv').forEach(r=>r.classList.remove('adv'));
+ advKeep=null;box.hidden=!on;
+ if(!on)return;
+ if(st.players.every(p=>full(p.sc))){box.hidden=true;return}
+ if(!TAB){
+  box.innerHTML=tabErr?'Tipp gerade nicht verfügbar<small>Die Strategietabelle konnte nicht geladen werden. Antippen für neuen Versuch.</small>':'Tipp wird berechnet …';
+  if(!tabErr)loadTable().then(render,render);
+  return;
+ }
+ const a=adviceFor(sc(),st.dice,st.left);
+ box.innerHTML=`${esc(a.main)}<small class="dv">${esc(a.sub)}</small>`;
+ if(a.keep&&st.left>0&&st.left<3){
+  const pos=keepPositions(st.dice,a.keep,st.held);
+  advKeep=[0,1,2,3,4].map(i=>pos.includes(i)?1:0);
+  dieEls.forEach((el,i)=>{if(advKeep[i]){el.classList.add('adv');if(!st.held[i])el.querySelector('.tag').textContent='Tipp'}else if(st.held[i])el.querySelector('.tag').textContent='lösen?'});
+  if(advKeep.some((h,i)=>h!==st.held[i]))box.querySelector('small').textContent+=' · Antippen übernimmt die Auswahl';
+ }
+ if(a.pickK)$('r-'+a.pickK).classList.add('adv');
+}
+$('tip').addEventListener('click',e=>{prefs.tip=!prefs.tip;savePrefs();e.currentTarget.setAttribute('aria-pressed',prefs.tip);buzz(8);render()});
+$('advice').addEventListener('click',()=>{
+ if(tabErr){tabErr=false;render();return}
+ if(advKeep&&advKeep.some((h,i)=>h!==st.held[i])){st.held=advKeep.slice();buzz(10);clack(0,.25,2600);render()}
+});
+
+/* ---------- Extras: Notizblock ---------- */
+let pad=store.get('wp-pad'),pickCtx=null;
+const savePad=()=>store.set('wp-pad',pad);
+function padValues(k){
+ if('123456'.includes(k))return[0,1,2,3,4,5].map(n=>n*k);
+ const range=[];for(let v=5;v<=30;v++)range.push(v);
+ return{p3:[0,...range],p4:[0,...range],fh:[0,25],ks:[0,30],gs:[0,40],p5:[0,50],ch:range}[k];
+}
+function renderPad(){
+ const body=$('padbody');
+ $('padtip').hidden=!pad;
+ if(!pad){body.innerHTML='<p class="empty">Für ein Spiel mit echten Würfeln: Punkte hier eintragen, die App rechnet zusammen.</p><button class="roll" id="padstart">Block anlegen</button>';return}
+ const P=pad.players,cell=(p,i,k)=>`<td><button class="${k in p.sc?'set':''}" data-p="${i}" data-k="${k}" aria-label="${esc(p.name)}, ${NAME[k]}">${k in p.sc?p.sc[k]:''}</button></td>`;
+ const rows=sec=>CATS.filter(c=>c.s===sec).map(c=>`<tr><th>${c.n}</th>${P.map((p,i)=>cell(p,i,c.k)).join('')}</tr>`).join('');
+ const sum=(label,f,cls='sum')=>`<tr class="${cls}"><th>${label}</th>${P.map(p=>`<td>${f(p.sc)}</td>`).join('')}</tr>`;
+ body.innerHTML=`<div class="padwrap"><table class="pad"><thead><tr><th></th>${P.map(p=>`<th>${esc(p.name)}</th>`).join('')}</tr></thead><tbody>
+  ${rows('up')}${sum('Summe oben',upSum)}${sum('Bonus',s=>upSum(s)>=63?'+35':`noch ${63-upSum(s)}`)}
+  ${rows('low')}${sum('Summe unten',lowSum)}${sum('Gesamt',total,'tot')}</tbody></table></div>
+  <div class="controls"><button class="roll" id="padfin" ${P.every(p=>full(p.sc))?'':'disabled'}>Spiel abschließen<small>${P.every(p=>full(p.sc))?'in der Historie speichern':'noch nicht alle Felder voll'}</small></button></div>`;
+ renderPadTip();
+}
+$('padbody').addEventListener('click',e=>{
+ if(e.target.closest('#padstart')){openSetup('Neuer Block',[prefs.me],names=>{pad={id:uid(),players:names.map(n=>({name:n,sc:{}}))};tp={p:0,dice:[0,0,0,0,0],roll:1};savePad();renderPad()});return}
+ if(e.target.closest('#padfin')){record(pad.players,'pad',pad.id);pad=null;savePad();buzzPattern([0,80]);chime();toast('In der Historie gespeichert');renderPad();return}
+ const b=e.target.closest('button[data-k]');if(!b)return;
+ const p=pad.players[+b.dataset.p],k=b.dataset.k;
+ pickCtx={p:+b.dataset.p,k};
+ $('pickt').textContent=NAME[k];
+ $('picks').textContent=pad.players.length>1?p.name:'Punkte wählen';
+ $('vals').innerHTML=padValues(k).map(v=>`<button data-v="${v}" class="${p.sc[k]===v?'cur':''}">${v}</button>`).join('');
+ $('pickclr').hidden=!(k in p.sc);
+ $('picker').classList.add('show');
+});
+function closePicker(){$('picker').classList.remove('show');pickCtx=null}
+$('vals').addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b||!pickCtx)return;
+ const p=pad.players[pickCtx.p];p.sc[pickCtx.k]=+b.dataset.v;
+ savePad();buzz(10);closePicker();renderPad();
+});
+$('pickclr').addEventListener('click',()=>{if(!pickCtx)return;delete pad.players[pickCtx.p].sc[pickCtx.k];savePad();closePicker();renderPad()});
+$('pickx').addEventListener('click',closePicker);
+$('padnew').addEventListener('click',()=>{
+ if(pad&&pad.players.some(p=>Object.keys(p.sc).length)&&!confirm('Aktuellen Block verwerfen? Er wird nicht gespeichert.'))return;
+ openSetup('Neuer Block',pad?pad.players.map(p=>p.name):[prefs.me],names=>{pad={id:uid(),players:names.map(n=>({name:n,sc:{}}))};tp={p:0,dice:[0,0,0,0,0],roll:1};savePad();renderPad()});
+});
+
+// Tipp-Rechner für echte Würfel
+let tp={p:0,dice:[0,0,0,0,0],roll:1};
+const miniHTML=(v,adv)=>v?`<button class="mini${v===1?' red':''}${adv?' adv':''}" aria-label="Würfel: ${v}">${Array.from({length:9},(_,p)=>`<i class="${PIPS[v].includes(p)?'on':''}"></i>`).join('')}</button>`:`<button class="mini q" aria-label="Würfel: noch nicht gesetzt">?</button>`;
+function renderPadTip(){
+ if(!pad)return;
+ if(tp.p>=pad.players.length)tp.p=0;
+ $('tpplayer').hidden=pad.players.length<2;
+ $('tpplayer').innerHTML=pad.players.map((p,i)=>`<button data-p="${i}" aria-pressed="${i===tp.p}">${esc(p.name)}</button>`).join('');
+ $('tproll').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.r===tp.roll));
+ const s=pad.players[tp.p].sc,out=$('tpout');
+ let adv=null;
+ if(full(s))out.innerHTML='Alle Felder sind voll.';
+ else if(tp.dice.includes(0))out.innerHTML='Alle fünf Würfel setzen<small>Antippen zählt die Augen hoch.</small>';
+ else if(!TAB){out.textContent=tabErr?'Tipp gerade nicht verfügbar.':'Tipp wird berechnet …';if(!tabErr)loadTable().then(renderPadTip,renderPadTip)}
+ else{const a=adviceFor(s,tp.dice,3-tp.roll);adv=a.keep&&tp.roll<3?keepPositions(tp.dice,a.keep):null;out.innerHTML=`${esc(a.main)}<small>${esc(a.sub)}</small>`}
+ $('tpdice').innerHTML=tp.dice.map((v,i)=>miniHTML(v,adv&&adv.includes(i))).join('');
+}
+$('tpdice').addEventListener('click',e=>{const b=e.target.closest('.mini');if(!b)return;const i=[...$('tpdice').children].indexOf(b);tp.dice[i]=tp.dice[i]%6+1;buzz(6);renderPadTip()});
+$('tproll').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tp.roll=+b.dataset.r;renderPadTip()});
+$('tpplayer').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tp.p=+b.dataset.p;renderPadTip()});
+
+/* ---------- Extras: Historie und Bestenliste ---------- */
+const SRC={classic:'Klassisch',plus:'Extras',pad:'Notizblock'};
+const when=t=>new Date(t).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+function detailTable(g){
+ const P=g.p,row=(label,f,cls='')=>`<tr class="${cls}"><th>${label}</th>${P.map(p=>`<td>${f(p)}</td>`).join('')}</tr>`;
+ return`<div class="padwrap"><table class="pad"><thead><tr><th></th>${P.map(p=>`<th>${esc(p.n)}</th>`).join('')}</tr></thead><tbody>
+  ${CATS.map(c=>row(c.n,p=>c.k in p.sc?p.sc[c.k]:'–')).join('')}${row('Bonus',p=>bonus(p.sc)?'+35':'–','sum')}${row('Gesamt',p=>p.tot,'tot')}</tbody></table></div>`;
+}
+let openHist=null;
+function renderHist(){
+ const h=hist();
+ $('histclear').hidden=!h.length;
+ $('hist').innerHTML=h.length?h.map(g=>{
+  const best=Math.max(...g.p.map(p=>p.tot)),names=g.p.map(p=>p.tot===best&&g.p.length>1?`<strong>${esc(p.n)} ${p.tot}</strong>`:`${esc(p.n)} ${p.tot}`).join(' · ');
+  return`<li><button class="h" data-id="${esc(g.id)}" aria-expanded="${openHist===g.id}"><span>${names}<small>${when(g.t)} · ${SRC[g.src]||''}</small></span><b>${best}</b></button>${openHist===g.id?`<div class="d">${detailTable(g)}</div>`:''}</li>`;
+ }).join(''):'<li><p class="empty">Noch keine Spiele beendet. Fertige Spiele aus allen Modi landen hier.</p></li>';
+}
+$('hist').addEventListener('click',e=>{const b=e.target.closest('.h');if(!b)return;openHist=openHist===b.dataset.id?null:b.dataset.id;renderHist()});
+$('histclear').addEventListener('click',()=>{if(confirm('Ganze Historie und Bestenliste löschen?')){store.set('wp-hist',[]);renderHist()}});
+function renderTop(){
+ const lb=leaderboard(),h=hist();
+ const avg=lb.length?lb.reduce((a,e)=>a+e.tot,0)/lb.length:0;
+ $('stats').innerHTML=`<div>Spiele<b>${h.length}</b></div><div>Ø Punkte<b>${lb.length?Math.round(avg):'–'}</b></div><div>Rekord<b>${lb.length?lb[0].tot:'–'}</b></div>`;
+ $('top').innerHTML=lb.length?lb.slice(0,20).map((e,i)=>`<li class="${i<3?'medal':''}"><span>${esc(e.n)}<small>${when(e.t)} · ${SRC[e.src]||''}</small></span><b>${e.tot}</b></li>`).join(''):'<p class="empty">Noch keine Einträge.</p>';
+}
+
 /* ---------- Schütteln zum Würfeln ---------- */
 const shk=$('shk');let shakeOn=false,lastShake=0,lastMag=null;
+const blocked=()=>document.querySelector('.over.show')||$('v-game').hidden;
 function onMotion(e){
  const a=e.accelerationIncludingGravity;if(!a||a.x==null)return;
  const mag=Math.hypot(a.x,a.y,a.z);
- if(lastMag!==null&&Math.abs(mag-lastMag)>14&&Date.now()-lastShake>1200&&!$('over').classList.contains('show')){lastShake=Date.now();roll()}
+ if(lastMag!==null&&Math.abs(mag-lastMag)>14&&Date.now()-lastShake>1200&&!blocked()){lastShake=Date.now();roll()}
  lastMag=mag;
 }
 async function toggleShake(){
@@ -205,6 +471,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:'){
 }
 
 st.dice.forEach((_,i)=>orient(i,false));
+applyMode();
 render();
-if(Object.keys(st.sc).length===CATS.length)finish();
+if(st.players.every(p=>full(p.sc)))finish();
 }

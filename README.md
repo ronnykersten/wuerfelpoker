@@ -12,6 +12,40 @@ Ein Würfelspiel im Stil des klassischen Fünf-Würfel-Spiels, gebaut als Webanw
 - Schütteln zum Würfeln (auf dem iPhone nach einmaliger Erlaubnis)
 - Strikte Content Security Policy, kein Inline-Skript, keine externen Skripte
 
+### Extras-Modus
+
+Über den Knopf „Extras“ umschaltbar. Der klassische Modus bleibt, wie er ist; beide
+Modi haben ihr eigenes laufendes Spiel.
+
+- **Mehrspieler** an einem Gerät: bis zu 6 Spieler, reihum
+- **Tipp**: zeigt den mathematisch besten nächsten Zug (welche Würfel behalten,
+  welches Feld eintragen) und den erwarteten Endstand. Antippen übernimmt die Auswahl.
+- **Notizblock**: Punkte eines Spiels mit echten Würfeln eintragen, die App rechnet
+  zusammen. Mit Tipp-Rechner für die echten Würfel.
+- **Historie**: alle beendeten Spiele aus allen Modi, mit Einzelwertung
+- **Bestenliste** aller Zeiten mit Statistik
+
+### Wie der Tipp rechnet
+
+Der Tipp maximiert den Erwartungswert der eigenen Endpunktzahl. Dafür ist für jeden
+der 2¹³ × 64 möglichen Spielstände (belegte Felder × Summe oben) per Rückwärtsrechnung
+vorberechnet, wie viele Punkte bei optimalem Spiel noch zu erwarten sind
+(`strategy.bin`, 1 MB). Im Browser wird daraus für den aktuellen Wurf jede
+Behalte-Variante und jedes Feld exakt bewertet.
+
+Bei optimalem Spiel liegt der Erwartungswert bei 245,87 Punkten. Das deckt sich mit dem
+bekannten Wert aus der Literatur für diese Regeln (ohne Extra-Bonus für weitere
+Würfelpoker). Im Mehrspieler-Spiel optimiert der Tipp die eigenen Punkte, nicht die
+Gewinnchance gegen die anderen.
+
+Neu berechnen (nur nötig, wenn sich die Wertung in `solver.js` ändert):
+
+```sh
+node tools/build-strategy.js
+```
+
+Danach in `sw.js` die Cache-Version hochzählen.
+
 ## Lokal starten
 
 Einfach `index.html` im Browser öffnen, oder:
@@ -29,6 +63,9 @@ Jeder Push auf `main` veröffentlicht die Seite über GitHub Actions auf GitHub 
 ## Dateien
 
 - `index.html`: Aufbau und Styles
-- `app.js`: Spiellogik, Animationen, Haptik, Sound
+- `app.js`: Spiellogik, Animationen, Haptik, Sound, Extras-Modus
+- `solver.js`: Wertung und optimale Strategie (Browser und Node)
+- `strategy.bin`: vorberechnete Strategietabelle
+- `tools/build-strategy.js`: erzeugt `strategy.bin`
 - `sw.js`: Service Worker für den Offline-Modus
 - `manifest.webmanifest`, `icons/`: App-Name und Icons
