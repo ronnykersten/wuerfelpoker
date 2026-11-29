@@ -1,0 +1,12 @@
+{
+  "name": "wuerfelpoker",
+  "private": true,
+  "description": "Würfelpoker als Web-App",
+  "scripts": {
+    "test": "node tests/solver.test.js && node tests/ui.test.js",
+    "build:strategy": "node tools/build-strategy.js"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

@@ -1,23 +1,33 @@
-name: Deploy auf GitHub Pages
+name: Tests und Deploy auf GitHub Pages
 
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: false
 
 jobs:
+  # Wertung, Strategietabelle und Oberfläche prüfen. Läuft auch bei Pull Requests.
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+
   # Bauen und Veröffentlichen sind getrennt (wie in GitHubs Vorlage), damit das
   # hochgeladene Paket sicher fertig ist, bevor deploy-pages danach fragt.
   build:
+    needs: test
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -27,14 +37,20 @@ jobs:
           mkdir _site
           cp -r index.html app.js solver.js strategy.bin sw.js manifest.webmanifest icons _site/
 
-      - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
           path: _site
 
   deploy:
     needs: build
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

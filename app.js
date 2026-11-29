@@ -29,7 +29,7 @@ function loadGame(){
  if(g&&!g.players)g={id:uid(),dice:g.dice,held:g.held,left:g.left,cur:0,players:[{name:prefs.me,sc:g.sc||{}}]};
  return g||fresh([prefs.me]);
 }
-let st=loadGame(),undoSnap=null;
+let st=loadGame(),undoSnap=null,lastReview=null,undoReview=null;
 const spins=[0,0,0,0,0],tilt=[0,0,0,0,0];
 const sc=()=>st.players[st.cur].sc;
 const full=s=>Object.keys(s).length===CATS.length;
@@ -80,7 +80,8 @@ function render(){
  $('undo').disabled=!undoSnap;
  const who=multi()?`${st.players[st.cur].name}: `:'';
  $('hint').textContent=st.players.every(p=>full(p.sc))?'Spiel vorbei':who+(!rolled?(Object.keys(s).length||multi()?(multi()?'du bist dran – würfeln!':'Neue Runde – würfeln!'):'Tippe auf „Würfeln“, um zu starten'):st.left?'Würfel antippen zum Festhalten':'Wähle ein Feld im Block');
- renderPlayers();renderAdvice();
+ renderPlayers();renderAdvice();renderReview();
+ if(prefs.plus&&!TAB&&!tabErr)loadTable().then(render,()=>{});
  store.set(gameKey(),st);
 }
 
@@ -129,6 +130,7 @@ let tt;function toast(t,ms=1600){const el=$('toast');el.textContent=t;el.classLi
 function roll(){
  if(st.left===0)return;
  audio();
+ if(st.left<3)rateNow({keep:st.dice.filter((_,i)=>st.held[i])});
  undoSnap=null;
  st.dice=st.dice.map((v,i)=>st.held[i]?v:rnd());
  st.left--;
@@ -156,7 +158,8 @@ function hold(i){
 function pick(k){
  const s=sc();
  if(st.left===3||k in s)return;
- undoSnap=clone(st);
+ undoSnap=clone(st);undoReview=lastReview;
+ rateNow({pick:k});
  const v=score(k,st.dice),upBefore=upSum(s),name=st.players[st.cur].name;
  s[k]=v;st.left=3;st.held=[0,0,0,0,0];
  const switched=multi();
@@ -169,14 +172,15 @@ function pick(k){
  if(st.players.every(p=>full(p.sc)))setTimeout(finish,700);
  else if(switched){const g=st.id,c=st.cur;setTimeout(()=>{if(st.id===g&&st.cur===c&&st.left===3&&!$('v-game').hidden)toast(`${st.players[c].name} ist dran`)},gotBonus?1700:250)}
 }
-function undo(){if(!undoSnap)return;st=undoSnap;undoSnap=null;buzz(10);render()}
+function undo(){if(!undoSnap)return;st=undoSnap;undoSnap=null;lastReview=undoReview;buzz(10);render()}
 
 /* ---------- Historie ---------- */
 const hist=()=>store.get('wp-hist')||[],MAXHIST=3000;
 function record(players,src,id,note){
  const h=hist();if(h.some(e=>e.id===id))return;
- h.unshift({id,t:Date.now(),src,p:players.map(p=>({n:p.name,sc:p.sc,tot:total(p.sc)})),note:note||''});
+ h.unshift({id,t:Date.now(),src,p:players.map(p=>Object.assign({n:p.name,sc:p.sc,tot:total(p.sc)},p.ev&&p.ev.n?{ev:p.ev}:{})),note:note||''});
  store.set('wp-hist',h.slice(0,MAXHIST));
+ if(typeof renderBackup==='function')renderBackup();
 }
 // Notiz (Ort, Besonderheiten) zu einem gespeicherten Spiel
 const noteOf=id=>(hist().find(e=>e.id===id)||{}).note||'';
@@ -199,15 +203,15 @@ function finish(){
   if(t>best){store.set('wp-best',t);confetti(200);chime()}
   rank.hidden=true;
  }else{
-  const ps=st.players.map(p=>({n:p.name,t:total(p.sc)})).sort((a,b)=>b.t-a.t);
+  const ps=st.players.map(p=>({n:p.name,t:total(p.sc),ev:p.ev})).sort((a,b)=>b.t-a.t);
   $('final').textContent=ps[0].t;
   if(ps.length>1){
    const winners=ps.filter(p=>p.t===ps[0].t);
    $('finalmsg').textContent=winners.length>1?`Unentschieden: ${winners.map(p=>p.n).join(' & ')}`:`${ps[0].n} gewinnt!`;
-   rank.innerHTML=ps.map(p=>`<li><span>${esc(p.n)}</span><b>${p.t}</b></li>`).join('');rank.hidden=false;
+   rank.innerHTML=ps.map(p=>`<li><span>${esc(p.n)}${p.ev&&p.ev.n?`<small>${esc(evShort(p.ev))}</small>`:''}</span><b>${p.t}</b></li>`).join('');rank.hidden=false;
   }else{
    const lb=leaderboard(),pos=lb.findIndex(e=>e.tot===ps[0].t)+1;
-   $('finalmsg').textContent=pos===1?'Platz 1 der Bestenliste!':`Platz ${pos} der Bestenliste`;
+   $('finalmsg').textContent=(pos===1?'Platz 1 der Bestenliste!':`Platz ${pos} der Bestenliste`)+(ps[0].ev&&ps[0].ev.n?` · ${evShort(ps[0].ev)}`:'');
    rank.hidden=true;
   }
   if(isNew){confetti(200);chime()}
@@ -215,7 +219,7 @@ function finish(){
  $('overnote').hidden=!prefs.plus;$('overnote').value=noteOf(st.id);
  $('over').classList.add('show');
 }
-function newGame(names){st=fresh(names||st.players.map(p=>p.name));undoSnap=null;$('over').classList.remove('show');st.dice.forEach((_,i)=>orient(i,false));render()}
+function newGame(names){st=fresh(names||st.players.map(p=>p.name));undoSnap=null;lastReview=null;$('over').classList.remove('show');st.dice.forEach((_,i)=>orient(i,false));render()}
 
 $('roll').addEventListener('click',roll);
 $('undo').addEventListener('click',undo);
@@ -238,7 +242,7 @@ function applyMode(){
 function setMode(on){
  store.set(gameKey(),st);
  prefs.plus=on;savePrefs();
- st=loadGame();undoSnap=null;$('over').classList.remove('show');
+ st=loadGame();undoSnap=null;lastReview=null;$('over').classList.remove('show');
  st.dice.forEach((_,i)=>orient(i,false));
  applyMode();render();buzz(10);
  if(st.players.every(p=>full(p.sc)))finish();
@@ -248,6 +252,7 @@ function showTab(t){
  ['game','pad','hist','top'].forEach(v=>{$('v-'+v).hidden=v!==t});
  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));
  if(t==='pad')renderPad();if(t==='hist')renderHist();if(t==='top')renderTop();
+ renderBackup();
 }
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;prefs.tab=b.dataset.tab;savePrefs();buzz(8);showTab(prefs.tab)});
 
@@ -326,6 +331,41 @@ function keepPositions(dice,keep,held){
  });
  return pos;
 }
+/* ---------- Extras: Zugbewertung ---------- */
+// Vergleicht einen Zug mit dem besten Zug. choice: {keep:[Würfelwerte]} oder {pick:'fh'}
+function rateMove(s,dice,left,choice){
+ if(!TAB||full(s)||left>2)return null;
+ const a=WPSolver.advise(s,dice,left,E),best=a.keeps?a.keeps[0]:a.picks[0];
+ let v;
+ if(choice.pick){const p=a.picks.find(x=>x.k===choice.pick);if(!p)return null;v=p.v}
+ else{const key=choice.keep.slice().sort((x,y)=>x-y).join(''),k=a.keeps.find(x=>x.keep.join('')===key);if(!k)return null;v=k.v}
+ const loss=Math.max(0,best.v-v);
+ const bestTxt=a.keeps&&best.keep.length<5?(best.keep.length?`${faces(best.keep)} behalten`:'alle neu würfeln'):`${NAME[a.picks[0].k]} eintragen (${a.picks[0].pts})`;
+ const mine=choice.pick?`${NAME[choice.pick]} eingetragen (${score(choice.pick,dice)})`:choice.keep.length?`${faces(choice.keep)} behalten`:'alle neu gewürfelt';
+ return{loss,ok:loss<0.05,best:bestTxt,mine};
+}
+// Bewertung beim Spieler sammeln: Züge, davon beste, verlorene Punkte, die 3 größten Fehler
+function addEval(pl,r){
+ if(!r)return;
+ const ev=pl.ev||(pl.ev={n:0,opt:0,lost:0,worst:[]});
+ ev.n++;if(r.ok)ev.opt++;else{ev.lost=Math.round((ev.lost+r.loss)*100)/100;
+  ev.worst.push({l:Math.round(r.loss*10)/10,m:r.mine,b:r.best});ev.worst.sort((a,b)=>b.l-a.l);ev.worst=ev.worst.slice(0,3)}
+}
+function rateNow(choice){
+ if(!prefs.plus||!TAB)return;
+ const r=rateMove(sc(),st.dice,st.left,choice);if(!r)return;
+ addEval(st.players[st.cur],r);lastReview={name:st.players[st.cur].name,r};
+}
+const evShort=ev=>`${Math.round(ev.opt/ev.n*100)} % beste Züge · ${fmt(ev.lost)} Punkte liegen gelassen`;
+function renderReview(){
+ const el=$('review'),lr=lastReview;
+ el.hidden=!prefs.plus||!lr;
+ if(el.hidden)return;
+ const who=multi()?`${lr.name}: `:'';
+ el.className='review'+(lr.r.ok?' ok':'');
+ el.innerHTML=lr.r.ok?`${esc(who)}✓ Bester Zug`:`${esc(who)}−${fmt(lr.r.loss)} Punkte <small>${esc(lr.r.mine)} · besser: ${esc(lr.r.best)}</small>`;
+}
+
 let advKeep=null;
 function renderAdvice(){
  const box=$('advice'),on=prefs.plus&&prefs.tip;
@@ -365,12 +405,13 @@ function padValues(k){
 }
 function renderPad(){
  const body=$('padbody');
- $('padtip').hidden=!pad;
+ $('padtip').hidden=!pad;$('tpopen').hidden=!pad;
  if(!pad){body.innerHTML='<p class="empty">Für ein Spiel mit echten Würfeln: Punkte hier eintragen, die App rechnet zusammen.</p><button class="roll" id="padstart">Block anlegen</button>';return}
- const P=pad.players,cell=(p,i,k)=>`<td><button class="${k in p.sc?'set':''}" data-p="${i}" data-k="${k}" aria-label="${esc(p.name)}, ${NAME[k]}">${k in p.sc?p.sc[k]:''}</button></td>`;
+ const P=pad.players,on=i=>P.length>1&&i===tp.p?' on':'';
+ const cell=(p,i,k)=>`<td class="${on(i)}"><button class="${k in p.sc?'set':''}" data-p="${i}" data-k="${k}" aria-label="${esc(p.name)}, ${NAME[k]}">${k in p.sc?p.sc[k]:''}</button></td>`;
  const rows=sec=>CATS.filter(c=>c.s===sec).map(c=>`<tr><th>${c.n}</th>${P.map((p,i)=>cell(p,i,c.k)).join('')}</tr>`).join('');
- const sum=(label,f,cls='sum')=>`<tr class="${cls}"><th>${label}</th>${P.map(p=>`<td>${f(p.sc)}</td>`).join('')}</tr>`;
- body.innerHTML=`<div class="padwrap"><table class="pad"><thead><tr><th></th>${P.map(p=>`<th>${esc(p.name)}</th>`).join('')}</tr></thead><tbody>
+ const sum=(label,f,cls='sum')=>`<tr class="${cls}"><th>${label}</th>${P.map((p,i)=>`<td class="${on(i)}">${f(p.sc)}</td>`).join('')}</tr>`;
+ body.innerHTML=`<div class="padwrap"><table class="pad"><thead><tr><th></th>${P.map((p,i)=>`<th class="${on(i)}"><button class="pname" data-pp="${i}" aria-label="${esc(p.name)} ist dran">${esc(p.name)}</button></th>`).join('')}</tr></thead><tbody>
   ${rows('up')}${sum('Summe oben',upSum)}${sum('Bonus',s=>upSum(s)>=63?'+35':`noch ${63-upSum(s)}`)}
   ${rows('low')}${sum('Summe unten',lowSum)}${sum('Gesamt',total,'tot')}</tbody></table></div>
   <textarea class="note" id="padnote" rows="2" maxlength="500" placeholder="Notiz zum Spiel, z. B. Ort oder Besonderheiten (optional)"></textarea>
@@ -380,6 +421,7 @@ function renderPad(){
 }
 $('padbody').addEventListener('input',e=>{if(e.target.id==='padnote'){pad.note=e.target.value;savePad()}});
 $('padbody').addEventListener('click',e=>{
+ const pn=e.target.closest('[data-pp]');if(pn){tp=newTp(+pn.dataset.pp);buzz(6);renderPad();return}
  if(e.target.closest('#padstart')){openSetup('Neuer Block',[prefs.me],names=>{pad={id:uid(),players:names.map(n=>({name:n,sc:{}}))};tp=newTp();savePad();renderPad()});return}
  if(e.target.closest('#padfin')){record(pad.players,'pad',pad.id,pad.note);pad=null;savePad();buzzPattern([0,80]);chime();toast('In der Historie gespeichert');renderPad();return}
  const b=e.target.closest('button[data-k]');if(!b)return;
@@ -396,10 +438,18 @@ $('padbody').addEventListener('click',e=>{
 function closePicker(){$('picker').classList.remove('show');pickCtx=null}
 $('vals').addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b||!pickCtx)return;
- const p=pad.players[pickCtx.p];p.sc[pickCtx.k]=+b.dataset.v;
+ const snap=padSnap(),pi=pickCtx.p,p=pad.players[pi],k=pickCtx.k,v=+b.dataset.v;
+ // Aus den eingegebenen Würfeln übernommen? Dann wie im Spiel bewerten und nächste Runde vorbereiten
+ if(b.classList.contains('fromdice')){
+  const r=TAB?rateMove(p.sc,tp.dice,3-tp.roll,{pick:k}):null;
+  if(r)addEval(p,r);
+  tp=newTp((pi+1)%pad.players.length);tpReview=r?Object.assign({name:p.name},r):null;
+ }
+ p.sc[k]=v;
  savePad();buzz(10);closePicker();renderPad();
+ snack(`${pad.players.length>1?p.name+': ':''}${NAME[k]} ${v}`,snap);
 });
-$('pickclr').addEventListener('click',()=>{if(!pickCtx)return;delete pad.players[pickCtx.p].sc[pickCtx.k];savePad();closePicker();renderPad()});
+$('pickclr').addEventListener('click',()=>{if(!pickCtx)return;const snap=padSnap(),p=pad.players[pickCtx.p],k=pickCtx.k;delete p.sc[k];savePad();closePicker();renderPad();snack(`${NAME[k]} gelöscht`,snap)});
 $('pickx').addEventListener('click',closePicker);
 $('padnew').addEventListener('click',()=>{
  if(pad&&pad.players.some(p=>Object.keys(p.sc).length)&&!confirm('Aktuellen Block verwerfen? Er wird nicht gespeichert.'))return;
@@ -409,7 +459,7 @@ $('padnew').addEventListener('click',()=>{
 // Tipp-Rechner für echte Würfel
 // Augenzahl unten antippen füllt den nächsten freien Würfel; Würfel oben antippen leert ihn.
 const newTp=(p=0)=>({p,dice:[0,0,0,0,0],kept:[0,0,0,0,0],roll:1});
-let tp=newTp(),tpAdv=null,tpPick=null;
+let tp=newTp(),tpAdv=null,tpPick=null,tpReview=null;
 const pips=v=>Array.from({length:9},(_,p)=>`<i class="${PIPS[v].includes(p)?'on':''}"></i>`).join('');
 const miniHTML=(v,cls)=>v?`<button class="mini${v===1?' red':''}${cls}" aria-label="Würfel: ${v}, antippen zum Entfernen">${pips(v)}</button>`:`<button class="mini empty" aria-label="Würfel: leer" tabindex="-1"></button>`;
 $('tpfaces').innerHTML=[1,2,3,4,5,6].map(v=>`<button class="mini${v===1?' red':''}" data-v="${v}" aria-label="${v} eingeben">${pips(v)}</button>`).join('');
@@ -422,6 +472,7 @@ function renderPadTip(){
  const s=pad.players[tp.p].sc,out=$('tpout'),n=tp.dice.filter(v=>v).length;
  let adv=null,pickNow=false;tpPick=null;
  if(full(s))out.innerHTML='Alle Felder sind voll.';
+ else if(n===0&&tpReview){const w=pad.players.length>1?esc(tpReview.name)+': ':'';out.innerHTML=tpReview.ok?`${w}✓ Das war der beste Zug<small>Jetzt die nächsten Würfel eingeben.</small>`:`${w}−${fmt(tpReview.loss)} Punkte gegenüber dem besten Zug<small>besser: ${esc(tpReview.best)}</small>`}
  else if(n<5)out.innerHTML=`Noch ${5-n} Würfel eingeben<small>${tp.kept.some(k=>k)?'Die behaltenen Würfel sind schon gesetzt.':'Augenzahlen unten antippen.'}</small>`;
  else if(!TAB){out.textContent=tabErr?'Tipp gerade nicht verfügbar.':'Tipp wird berechnet …';if(!tabErr)loadTable().then(renderPadTip,renderPadTip)}
  else{
@@ -438,7 +489,7 @@ function renderPadTip(){
  $('tpclear').disabled=n===0;
 }
 $('tpfaces').addEventListener('click',e=>{
- const b=e.target.closest('[data-v]');if(!b)return;
+ const b=e.target.closest('[data-v]');if(!b)return;tpReview=null;
  let i=tp.dice.indexOf(0);
  if(i<0){tp.dice=[0,0,0,0,0];tp.kept=[0,0,0,0,0];i=0}
  tp.dice[i]=+b.dataset.v;buzz(6);clack(0,.2,2600);renderPadTip();
@@ -449,21 +500,46 @@ $('tpnext').addEventListener('click',()=>{
  if(tpAdv){const k=tpAdv;tp.dice=tp.dice.map((v,i)=>k.includes(i)?v:0);tp.kept=tp.dice.map(v=>v?1:0);tp.roll++;buzz(8);renderPadTip();return}
  if(tpPick&&pad){
   // Empfohlenen Wert in den Block übernehmen, dann nächste Runde für den nächsten Spieler
-  const i=tp.p,{k,pts}=tpPick,pl=pad.players[i];
+  const snap=padSnap(),i=tp.p,{k,pts}=tpPick,pl=pad.players[i];
+  addEval(pl,{loss:0,ok:true});tpReview={name:pl.name,ok:true,loss:0};
   pl.sc[k]=pts;savePad();
   tp=newTp((i+1)%pad.players.length);
   renderPad();
   const cell=document.querySelector(`#padbody button[data-p="${i}"][data-k="${k}"]`);
   if(cell)cell.classList.add('flash');
   buzzPattern([0,80]);if(pts)chime();
-  toast(`${pad.players.length>1?pl.name+': ':''}${NAME[k]} ${pts}`);
+  snack(`${pad.players.length>1?pl.name+': ':''}${NAME[k]} ${pts}`,snap);
   return;
  }
  tp=newTp(pad?(tp.p+1)%pad.players.length:0);
- buzz(8);renderPadTip();
+ buzz(8);renderPad();
 });
 $('tproll').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tp.roll=+b.dataset.r;renderPadTip()});
-$('tpplayer').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tp.p=+b.dataset.p;renderPadTip()});
+$('tpplayer').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tp=newTp(+b.dataset.p);renderPad()});
+
+// Rückgängig für Einträge im Notizblock
+const padSnap=()=>({pad:clone(pad),tp:clone(tp)});
+let snackT=null,snackUndo=null;
+function snack(text,snap){
+ $('snacktxt').textContent=text;snackUndo=snap;$('snack').classList.add('show');
+ clearTimeout(snackT);snackT=setTimeout(()=>{$('snack').classList.remove('show');snackUndo=null},5000);
+}
+$('snackundo').addEventListener('click',()=>{
+ if(!snackUndo)return;pad=snackUndo.pad;tp=snackUndo.tp;snackUndo=null;tpReview=null;
+ savePad();$('snack').classList.remove('show');buzz(10);renderPad();toast('Rückgängig gemacht');
+});
+
+// Tipp-Rechner als Fenster über dem Block
+const tpHome=$('padtip').parentNode,tpNext=$('padtip').nextSibling;
+function tipSheet(open){
+ const sec=$('padtip');
+ if(open){$('tpsheetbody').appendChild(sec);$('tpsheet').classList.add('show')}
+ else{tpHome.insertBefore(sec,tpNext);$('tpsheet').classList.remove('show')}
+ $('tpclose').hidden=!open;
+}
+$('tpopen').addEventListener('click',()=>{tipSheet(true);buzz(6)});
+$('tpclose').addEventListener('click',()=>tipSheet(false));
+$('tpsheet').addEventListener('click',e=>{if(e.target.id==='tpsheet')tipSheet(false)});
 
 /* ---------- Extras: Historie und Bestenliste ---------- */
 const SRC={classic:'Klassisch',plus:'Extras',pad:'Notizblock'};
@@ -471,7 +547,9 @@ const when=t=>new Date(t).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',
 function detailTable(g){
  const P=g.p,row=(label,f,cls='')=>`<tr class="${cls}"><th>${label}</th>${P.map(p=>`<td>${f(p)}</td>`).join('')}</tr>`;
  return`<div class="padwrap"><table class="pad"><thead><tr><th></th>${P.map(p=>`<th>${esc(p.n)}</th>`).join('')}</tr></thead><tbody>
-  ${CATS.map(c=>row(c.n,p=>c.k in p.sc?p.sc[c.k]:'–')).join('')}${row('Bonus',p=>bonus(p.sc)?'+35':'–','sum')}${row('Gesamt',p=>p.tot,'tot')}</tbody></table></div>`;
+  ${CATS.map(c=>row(c.n,p=>c.k in p.sc?p.sc[c.k]:'–')).join('')}${row('Bonus',p=>bonus(p.sc)?'+35':'–','sum')}${row('Gesamt',p=>p.tot,'tot')}</tbody></table></div>`
+  +P.filter(p=>p.ev&&p.ev.n).map(p=>`<div class="evbox"><b>${esc(p.n)}</b>: ${Math.round(p.ev.opt/p.ev.n*100)} % beste Züge (${p.ev.opt} von ${p.ev.n}), ${fmt(p.ev.lost)} Punkte liegen gelassen${
+   p.ev.worst.length?`<ul>${p.ev.worst.map(w=>`<li>−${fmt(w.l)}: ${esc(w.m)} · besser: ${esc(w.b)}</li>`).join('')}</ul>`:''}</div>`).join('');
 }
 let openHist=null,histSel=null,histQ='';
 const day=t=>new Date(t).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'});
@@ -538,17 +616,43 @@ $('topshare').addEventListener('click',()=>{
  shareOrCopy('🎲 Würfelpoker – Bestenliste\n\n'+lb.map((e,i)=>`${i+1}. ${e.n} – ${e.tot} (${day(e.t)})`).join('\n'));
 });
 $('topexport').addEventListener('click',()=>{const h=hist();if(!h.length){toast('Noch keine Spiele');return}exportGames(h)});
+// Sicherung: wann zuletzt alles exportiert wurde; Erinnerung ab 5 neuen Spielen
+const backup=()=>Object.assign({t:0,snooze:5},store.get('wp-backup')||{});
+const unsaved=()=>{const t=backup().t;return hist().filter(g=>g.t>t).length};
+const needBackup=()=>unsaved()>=backup().snooze;
+function renderBackup(){
+ const n=unsaved(),show=needBackup();
+ document.querySelectorAll('.backup').forEach(el=>{el.hidden=!show;if(show)el.querySelector('.bt').textContent=`${n} ${n===1?'Spiel ist':'Spiele sind'} noch nicht gesichert.`});
+ const tab=document.querySelector('#tabs [data-tab=hist]');if(tab)tab.classList.toggle('dot',show);
+}
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('.backup button');if(!b)return;
+ if(b.dataset.a==='later'){store.set('wp-backup',Object.assign(backup(),{snooze:unsaved()+5}));renderBackup();return}
+ const h=hist();if(h.length)await exportGames(h);
+});
 async function exportGames(games){
  const data=JSON.stringify({app:'wuerfelpoker',v:1,exported:Date.now(),games});
  const name=`wuerfelpoker-${games.length===1?'spiel':games.length+'-spiele'}-${new Date().toISOString().slice(0,10)}.json`;
  const file=new File([data],name,{type:'application/json'});
- try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Würfelpoker-Spiele'});return}}
+ try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Würfelpoker-Spiele'});backedUp(games);return}}
  catch(e){if(e.name==='AbortError')return}
  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();
  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
+ backedUp(games);
+}
+// Nur ein Export aller Spiele zählt als Sicherung
+function backedUp(games){
+ if(games.length<hist().length)return;
+ store.set('wp-backup',{t:Date.now(),snooze:5});renderBackup();toast('Gesichert');
 }
 $('topimport').addEventListener('click',()=>$('importfile').click());
 // Fremde Daten streng prüfen; Gesamtpunkte immer selbst nachrechnen
+const num=(v,max)=>typeof v==='number'&&isFinite(v)&&v>=0&&v<=max;
+function cleanEv(ev){
+ if(!ev||typeof ev!=='object'||!num(ev.n,500)||!num(ev.opt,500)||ev.opt>ev.n||!ev.n||!num(ev.lost,2000)||!Array.isArray(ev.worst))return null;
+ const worst=ev.worst.slice(0,3).filter(w=>w&&num(w.l,300)&&typeof w.m==='string'&&typeof w.b==='string').map(w=>({l:w.l,m:w.m.slice(0,60),b:w.b.slice(0,60)}));
+ return{n:Math.round(ev.n),opt:Math.round(ev.opt),lost:ev.lost,worst};
+}
 function cleanGame(g){
  if(!g||typeof g!=='object'||typeof g.id!=='string'||!g.id||g.id.length>40)return null;
  if(typeof g.t!=='number'||!isFinite(g.t)||!Array.isArray(g.p)||!g.p.length||g.p.length>6)return null;
@@ -558,7 +662,8 @@ function cleanGame(g){
   const sc={};
   for(const c of CATS){if(c.k in pl.sc){const v=pl.sc[c.k];if(!padValues(c.k).includes(v))return null;sc[c.k]=v}}
   if(Object.keys(sc).length!==CATS.length)return null;
-  p.push({n:pl.n.trim().slice(0,16)||'?',sc,tot:total(sc)});
+  const q={n:pl.n.trim().slice(0,16)||'?',sc,tot:total(sc)},ev=cleanEv(pl.ev);if(ev)q.ev=ev;
+  p.push(q);
  }
  return{id:g.id,t:g.t,src:g.src in SRC?g.src:'plus',p,note:typeof g.note==='string'?g.note.slice(0,500):''};
 }
@@ -603,6 +708,9 @@ async function toggleShake(){
  shk.setAttribute('aria-pressed',shakeOn);
 }
 if('DeviceMotionEvent' in window&&matchMedia('(pointer:coarse)').matches){shk.hidden=false;shk.addEventListener('click',toggleShake)}
+
+/* ---------- Daten dauerhaft speichern lassen ---------- */
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persisted().then(p=>p||navigator.storage.persist()).catch(()=>{})}catch(e){}
 
 /* ---------- Offline (Service Worker) ---------- */
 if('serviceWorker' in navigator&&location.protocol==='https:'){
