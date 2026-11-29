@@ -16,6 +16,17 @@ Umschaltbar über „Extras“ oben rechts. Der klassische Modus bleibt unverän
 - [x] Historie: Suche und Auswahl, ausgewählte Spiele teilen, exportieren, löschen
 - [x] Tipp-Rechner: schnelle Würfeleingabe, „Nächster Wurf“ behält die empfohlenen Würfel
 - [x] Tipp-Rechner: empfohlenen Wert direkt in den Notizblock eintragen
+- [x] Datensicherung: Browser-Speicher dauerhaft anfordern, Erinnerung an den Export
+- [x] Zugbewertung: Verlust je Zug, Anteil bester Züge, größte Fehler in der Historie
+- [x] Notizblock: Rückgängig, Tipp-Rechner als Fenster, aktiver Spieler hervorgehoben
+- [x] Automatische Tests vor jedem Deployment
+
+## Ideen
+
+- Statistik pro Spieler (Durchschnitt, Siege, Bonus- und Würfelpoker-Quote, Verlauf,
+  Bilanz zwischen zwei Spielern) mit Namensvorschlägen aus der Historie
+- Regelvarianten (z. B. +100 für weitere Würfelpoker, Fünfling als Full House), je mit
+  eigener Strategietabelle
 
 ## Später
 

@@ -216,6 +216,30 @@ table.pad{border-collapse:collapse;width:100%;font-size:14px}
 .note::placeholder{color:var(--mute)}
 .hist .h small.nt{color:var(--ink);font-style:italic;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hist .d .note{margin-top:2px}
+.review{margin:-8px 2px 16px;font-weight:800;font-size:14px;color:#a3122b}
+.review.ok{color:light-dark(#2f7a3b,#7fd08b)}
+.review small{display:block;font-weight:600;color:var(--mute);font-size:13px}
+.rank li small{display:block;font-weight:600;font-size:12px;color:var(--mute)}
+.evbox{margin:10px 2px 0;font-size:13px;color:var(--mute)}
+.evbox b{color:var(--ink)}
+.evbox ul{margin:4px 0 0;padding-left:18px}
+.pad .on{background:light-dark(rgba(224,172,69,.14),rgba(224,172,69,.10))}
+.pad thead th.on .pname{color:var(--brass2)}
+.pname{border:0;background:none;color:inherit;font:inherit;cursor:pointer;padding:2px 4px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.backup{margin:0 0 12px;padding:12px;border-radius:14px;border:1px solid var(--brass);background:light-dark(#fbf3e6,#2a1c16)}
+.backup p{margin:0;font-size:14px;font-weight:600}
+.backup .bt{font-weight:800}
+.btn.primary{background:var(--brass);border-color:var(--brass);color:#3a1a05}
+.tabs button.dot{position:relative}
+.tabs button.dot::after{content:"";position:absolute;top:7px;right:9px;width:7px;height:7px;border-radius:50%;background:var(--brass)}
+.over.sheet2{place-items:end center;padding:0}
+.panel.tpsheet{text-align:left;max-width:520px;border-radius:24px 24px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-height:92dvh;overflow-y:auto}
+.panel.tpsheet .card{border:0;box-shadow:none;padding:0;margin:0}
+.snack{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 14px);transform:translate(-50%,-30px);opacity:0;pointer-events:none;z-index:8;
+ display:flex;align-items:center;gap:12px;max-width:calc(100% - 32px);padding:8px 8px 8px 16px;border-radius:999px;background:var(--ink);color:var(--bg);font:700 14px Nunito,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.3);transition:.3s}
+.snack.show{transform:translate(-50%,0);opacity:1;pointer-events:auto}
+.snack span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.snack button{flex:none;height:36px;border:0;border-radius:999px;padding:0 14px;background:var(--brass);color:#3a1a05;font:800 14px Nunito,sans-serif;cursor:pointer}
 .panel .sub2{color:var(--mute);font-size:14px;margin:0 0 14px}
 .panel.setup,.panel.pick{max-height:calc(100dvh - 40px);overflow-y:auto}
 @media(max-width:380px){.row{font-size:14px;padding:6px 8px}.cols{gap:4px 8px}}
@@ -253,6 +277,7 @@ table.pad{border-collapse:collapse;width:100%;font-size:14px}
   <button class="tipbtn" id="tip" aria-pressed="false" aria-label="Tipp für den besten Zug an oder aus" hidden>Tipp</button>
  </div>
  <button class="advice" id="advice" hidden></button>
+ <p class="review" id="review" hidden aria-live="polite"></p>
 
  <section class="sheet" aria-label="Punkteblock">
   <div class="cols">
@@ -270,11 +295,11 @@ table.pad{border-collapse:collapse;width:100%;font-size:14px}
 
  <div id="v-pad" hidden>
   <section class="card">
-   <div class="cardhead"><h2>Notizblock</h2><button class="btn" id="padnew">Neuer Block</button></div>
+   <div class="cardhead"><h2>Notizblock</h2><button class="btn" id="tpopen" hidden>Tipp-Rechner</button><button class="btn" id="padnew">Neuer Block</button></div>
    <div id="padbody"></div>
   </section>
   <section class="card" id="padtip" hidden>
-   <h2>Tipp-Rechner</h2>
+   <div class="cardhead"><h2>Tipp-Rechner</h2><button class="btn" id="tpclose" hidden>Schließen</button></div>
    <p class="empty">Tippe die Augenzahlen deiner echten Würfel an, sie füllen die Würfel der Reihe nach. Einen Würfel oben antippen nimmt ihn wieder raus.</p>
    <div class="seg" id="tpplayer"></div>
    <div class="seg" id="tproll"><button data-r="1">1. Wurf</button><button data-r="2">2. Wurf</button><button data-r="3">3. Wurf</button></div>
@@ -288,6 +313,7 @@ table.pad{border-collapse:collapse;width:100%;font-size:14px}
  <div id="v-hist" hidden>
   <section class="card">
    <div class="cardhead"><h2>Historie</h2><button class="btn" id="histsel">Auswählen</button><button class="btn" id="histimp">Importieren</button></div>
+   <div class="backup" hidden><p><span class="bt"></span> Die Daten liegen nur auf diesem Gerät. Exportiere sie ab und zu als Datei.</p><div class="share two"><button class="btn" data-a="later">Später</button><button class="btn primary" data-a="save">Jetzt sichern</button></div></div>
    <input class="search" id="histq" type="search" placeholder="Suchen: Name, Notiz oder Datum" aria-label="Historie durchsuchen" autocomplete="off">
    <div class="selbar" id="selbar" hidden>
     <div class="selinfo"><button class="btn" id="selall">Alle</button><span id="selcount"></span><button class="btn" id="seldone">Fertig</button></div>
@@ -300,6 +326,7 @@ table.pad{border-collapse:collapse;width:100%;font-size:14px}
  <div id="v-top" hidden>
   <section class="card">
    <h2>Bestenliste aller Zeiten</h2>
+   <div class="backup" hidden><p><span class="bt"></span> Die Daten liegen nur auf diesem Gerät. Exportiere sie ab und zu als Datei.</p><div class="share two"><button class="btn" data-a="later">Später</button><button class="btn primary" data-a="save">Jetzt sichern</button></div></div>
    <div class="stats" id="stats"></div>
    <ol class="top" id="top"></ol>
   </section>
@@ -341,6 +368,8 @@ table.pad{border-collapse:collapse;width:100%;font-size:14px}
  <button class="btn" id="pickclr">Eintrag löschen</button>
  <button class="link" id="pickx">Abbrechen</button>
 </div></div>
+<div class="over sheet2" id="tpsheet"><div class="panel tpsheet" id="tpsheetbody"></div></div>
+<div class="snack" id="snack" role="status"><span id="snacktxt"></span><button id="snackundo">Rückgängig</button></div>
 <div class="toast" id="toast"></div>
 <canvas id="fx"></canvas>
 
