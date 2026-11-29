@@ -21,13 +21,16 @@ Modi haben ihr eigenes laufendes Spiel.
 - **Tipp**: zeigt den mathematisch besten nächsten Zug (welche Würfel behalten,
   welches Feld eintragen) und den erwarteten Endstand. Antippen übernimmt die Auswahl.
 - **Notizblock**: Punkte eines Spiels mit echten Würfeln eintragen, die App rechnet
-  zusammen. Mit Tipp-Rechner für die echten Würfel.
+  zusammen. Mit Tipp-Rechner für die echten Würfel: Augenzahlen antippen, „Nächster
+  Wurf“ behält die empfohlenen Würfel, sodass nur die neu gewürfelten einzugeben sind.
 - **Historie**: alle beendeten Spiele aus allen Modi, mit Einzelwertung und Notiz
   (z. B. Ort oder Besonderheiten); die Notiz lässt sich am Spielende, im Notizblock
   oder nachträglich in der Historie eintragen
 - **Bestenliste** aller Zeiten mit Statistik
 - **Teilen und abgleichen**: Top 20 als Text teilen; Spiele als Datei exportieren und
-  auf anderen Geräten importieren. Beim Import werden doppelte Spiele erkannt, alle
+  auf anderen Geräten importieren. In der Historie lassen sich Spiele suchen (Name,
+  Notiz, Datum) und auswählen, z. B. alle Spiele eines Urlaubs, um nur diese zu teilen,
+  zu exportieren oder zu löschen. Beim Import werden doppelte Spiele erkannt, alle
   Einträge geprüft und die Punkte neu berechnet. Es gibt keinen Server, die Daten
   bleiben auf den Geräten.
 

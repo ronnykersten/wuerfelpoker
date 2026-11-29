@@ -380,7 +380,7 @@ function renderPad(){
 }
 $('padbody').addEventListener('input',e=>{if(e.target.id==='padnote'){pad.note=e.target.value;savePad()}});
 $('padbody').addEventListener('click',e=>{
- if(e.target.closest('#padstart')){openSetup('Neuer Block',[prefs.me],names=>{pad={id:uid(),players:names.map(n=>({name:n,sc:{}}))};tp={p:0,dice:[0,0,0,0,0],roll:1};savePad();renderPad()});return}
+ if(e.target.closest('#padstart')){openSetup('Neuer Block',[prefs.me],names=>{pad={id:uid(),players:names.map(n=>({name:n,sc:{}}))};tp=newTp();savePad();renderPad()});return}
  if(e.target.closest('#padfin')){record(pad.players,'pad',pad.id,pad.note);pad=null;savePad();buzzPattern([0,80]);chime();toast('In der Historie gespeichert');renderPad();return}
  const b=e.target.closest('button[data-k]');if(!b)return;
  const p=pad.players[+b.dataset.p],k=b.dataset.k;
@@ -401,27 +401,52 @@ $('pickclr').addEventListener('click',()=>{if(!pickCtx)return;delete pad.players
 $('pickx').addEventListener('click',closePicker);
 $('padnew').addEventListener('click',()=>{
  if(pad&&pad.players.some(p=>Object.keys(p.sc).length)&&!confirm('Aktuellen Block verwerfen? Er wird nicht gespeichert.'))return;
- openSetup('Neuer Block',pad?pad.players.map(p=>p.name):[prefs.me],names=>{pad={id:uid(),players:names.map(n=>({name:n,sc:{}}))};tp={p:0,dice:[0,0,0,0,0],roll:1};savePad();renderPad()});
+ openSetup('Neuer Block',pad?pad.players.map(p=>p.name):[prefs.me],names=>{pad={id:uid(),players:names.map(n=>({name:n,sc:{}}))};tp=newTp();savePad();renderPad()});
 });
 
 // Tipp-Rechner für echte Würfel
-let tp={p:0,dice:[0,0,0,0,0],roll:1};
-const miniHTML=(v,adv)=>v?`<button class="mini${v===1?' red':''}${adv?' adv':''}" aria-label="Würfel: ${v}">${Array.from({length:9},(_,p)=>`<i class="${PIPS[v].includes(p)?'on':''}"></i>`).join('')}</button>`:`<button class="mini q" aria-label="Würfel: noch nicht gesetzt">?</button>`;
+// Augenzahl unten antippen füllt den nächsten freien Würfel; Würfel oben antippen leert ihn.
+const newTp=(p=0)=>({p,dice:[0,0,0,0,0],kept:[0,0,0,0,0],roll:1});
+let tp=newTp(),tpAdv=null;
+const pips=v=>Array.from({length:9},(_,p)=>`<i class="${PIPS[v].includes(p)?'on':''}"></i>`).join('');
+const miniHTML=(v,cls)=>v?`<button class="mini${v===1?' red':''}${cls}" aria-label="Würfel: ${v}, antippen zum Entfernen">${pips(v)}</button>`:`<button class="mini empty" aria-label="Würfel: leer" tabindex="-1"></button>`;
+$('tpfaces').innerHTML=[1,2,3,4,5,6].map(v=>`<button class="mini${v===1?' red':''}" data-v="${v}" aria-label="${v} eingeben">${pips(v)}</button>`).join('');
 function renderPadTip(){
  if(!pad)return;
  if(tp.p>=pad.players.length)tp.p=0;
  $('tpplayer').hidden=pad.players.length<2;
  $('tpplayer').innerHTML=pad.players.map((p,i)=>`<button data-p="${i}" aria-pressed="${i===tp.p}">${esc(p.name)}</button>`).join('');
  $('tproll').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.r===tp.roll));
- const s=pad.players[tp.p].sc,out=$('tpout');
- let adv=null;
+ const s=pad.players[tp.p].sc,out=$('tpout'),n=tp.dice.filter(v=>v).length;
+ let adv=null,pickNow=false;
  if(full(s))out.innerHTML='Alle Felder sind voll.';
- else if(tp.dice.includes(0))out.innerHTML='Alle fünf Würfel setzen<small>Antippen zählt die Augen hoch.</small>';
+ else if(n<5)out.innerHTML=`Noch ${5-n} Würfel eingeben<small>${tp.kept.some(k=>k)?'Die behaltenen Würfel sind schon gesetzt.':'Augenzahlen unten antippen.'}</small>`;
  else if(!TAB){out.textContent=tabErr?'Tipp gerade nicht verfügbar.':'Tipp wird berechnet …';if(!tabErr)loadTable().then(renderPadTip,renderPadTip)}
- else{const a=adviceFor(s,tp.dice,3-tp.roll);adv=a.keep&&tp.roll<3?keepPositions(tp.dice,a.keep):null;out.innerHTML=`${esc(a.main)}<small>${esc(a.sub)}</small>`}
- $('tpdice').innerHTML=tp.dice.map((v,i)=>miniHTML(v,adv&&adv.includes(i))).join('');
+ else{
+  const a=adviceFor(s,tp.dice,3-tp.roll);
+  if(a.keep&&tp.roll<3)adv=keepPositions(tp.dice,a.keep,tp.kept);else pickNow=true;
+  out.innerHTML=`${esc(a.main)}<small>${esc(a.sub)}</small>`;
+ }
+ tpAdv=adv;
+ $('tpdice').innerHTML=tp.dice.map((v,i)=>miniHTML(v,(adv&&adv.includes(i)?' adv':'')+(tp.kept[i]?' kept':''))).join('');
+ const nb=$('tpnext');
+ nb.textContent=adv?'Nächster Wurf':'Neue Runde';
+ nb.disabled=!adv&&!pickNow;
+ $('tpclear').disabled=n===0;
 }
-$('tpdice').addEventListener('click',e=>{const b=e.target.closest('.mini');if(!b)return;const i=[...$('tpdice').children].indexOf(b);tp.dice[i]=tp.dice[i]%6+1;buzz(6);renderPadTip()});
+$('tpfaces').addEventListener('click',e=>{
+ const b=e.target.closest('[data-v]');if(!b)return;
+ let i=tp.dice.indexOf(0);
+ if(i<0){tp.dice=[0,0,0,0,0];tp.kept=[0,0,0,0,0];i=0}
+ tp.dice[i]=+b.dataset.v;buzz(6);clack(0,.2,2600);renderPadTip();
+});
+$('tpdice').addEventListener('click',e=>{const b=e.target.closest('.mini');if(!b||b.classList.contains('empty'))return;const i=[...$('tpdice').children].indexOf(b);tp.dice[i]=0;tp.kept[i]=0;buzz(6);renderPadTip()});
+$('tpclear').addEventListener('click',()=>{tp.dice=[0,0,0,0,0];tp.kept=[0,0,0,0,0];buzz(6);renderPadTip()});
+$('tpnext').addEventListener('click',()=>{
+ if(tpAdv){const k=tpAdv;tp.dice=tp.dice.map((v,i)=>k.includes(i)?v:0);tp.kept=tp.dice.map(v=>v?1:0);tp.roll++}
+ else tp=newTp(pad?(tp.p+1)%pad.players.length:0);
+ buzz(8);renderPadTip();
+});
 $('tproll').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tp.roll=+b.dataset.r;renderPadTip()});
 $('tpplayer').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tp.p=+b.dataset.p;renderPadTip()});
 
@@ -433,21 +458,52 @@ function detailTable(g){
  return`<div class="padwrap"><table class="pad"><thead><tr><th></th>${P.map(p=>`<th>${esc(p.n)}</th>`).join('')}</tr></thead><tbody>
   ${CATS.map(c=>row(c.n,p=>c.k in p.sc?p.sc[c.k]:'–')).join('')}${row('Bonus',p=>bonus(p.sc)?'+35':'–','sum')}${row('Gesamt',p=>p.tot,'tot')}</tbody></table></div>`;
 }
-let openHist=null;
+let openHist=null,histSel=null,histQ='';
+const day=t=>new Date(t).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'});
+const matches=(g,q)=>!q||[...g.p.map(p=>p.n),g.note||'',day(g.t),SRC[g.src]||''].join(' ').toLowerCase().includes(q);
+const visibleHist=()=>{const q=histQ.trim().toLowerCase();return hist().filter(g=>matches(g,q))};
 function renderHist(){
- const h=hist();
- $('histclear').hidden=!h.length;
+ const all=hist(),h=visibleHist(),sel=histSel;
+ $('histsel').hidden=!all.length||!!sel;$('histq').hidden=!all.length;$('selbar').hidden=!sel;
+ if(sel){
+  const allOn=h.length&&h.every(g=>sel.has(g.id));
+  $('selall').textContent=allOn?'Keine':'Alle';
+  $('selcount').textContent=`${sel.size} ausgewählt`;
+  ['selshare','selexport','seldel'].forEach(id=>$(id).disabled=!sel.size);
+ }
  $('hist').innerHTML=h.length?h.map(g=>{
   const best=Math.max(...g.p.map(p=>p.tot)),names=g.p.map(p=>p.tot===best&&g.p.length>1?`<strong>${esc(p.n)} ${p.tot}</strong>`:`${esc(p.n)} ${p.tot}`).join(' · ');
-  return`<li><button class="h" data-id="${esc(g.id)}" aria-expanded="${openHist===g.id}"><span>${names}<small>${when(g.t)} · ${SRC[g.src]||''}</small>${g.note&&g.note.trim()?`<small class="nt">${esc(noteLine(g.note))}</small>`:''}</span><b>${best}</b></button>${openHist===g.id?`<div class="d"><textarea class="note" data-id="${esc(g.id)}" rows="2" maxlength="500" placeholder="Notiz, z. B. Ort oder Besonderheiten">${esc(g.note||'')}</textarea>${detailTable(g)}</div>`:''}</li>`;
- }).join(''):'<li><p class="empty">Noch keine Spiele beendet. Fertige Spiele aus allen Modi landen hier.</p></li>';
+  const ck=sel?`<span class="ck${sel.has(g.id)?' on':''}" aria-hidden="true">${sel.has(g.id)?'✓':''}</span>`:'';
+  return`<li><button class="h" data-id="${esc(g.id)}" ${sel?`aria-pressed="${sel.has(g.id)}"`:`aria-expanded="${openHist===g.id}"`}>${ck}<span>${names}<small>${when(g.t)} · ${SRC[g.src]||''}</small>${g.note&&g.note.trim()?`<small class="nt">${esc(noteLine(g.note))}</small>`:''}</span><b>${best}</b></button>${!sel&&openHist===g.id?`<div class="d"><textarea class="note" data-id="${esc(g.id)}" rows="2" maxlength="500" placeholder="Notiz, z. B. Ort oder Besonderheiten">${esc(g.note||'')}</textarea>${detailTable(g)}</div>`:''}</li>`;
+ }).join(''):`<li><p class="empty">${all.length?'Keine Treffer.':'Noch keine Spiele beendet. Fertige Spiele aus allen Modi landen hier. Spiele anderer kannst du über „Importieren“ übernehmen.'}</p></li>`;
 }
-$('hist').addEventListener('click',e=>{const b=e.target.closest('.h');if(!b)return;openHist=openHist===b.dataset.id?null:b.dataset.id;renderHist()});
+$('hist').addEventListener('click',e=>{
+ const b=e.target.closest('.h');if(!b)return;const id=b.dataset.id;
+ if(histSel){histSel.has(id)?histSel.delete(id):histSel.add(id);buzz(6)}
+ else openHist=openHist===id?null:id;
+ renderHist();
+});
+$('histq').addEventListener('input',e=>{histQ=e.target.value;renderHist()});
+$('histsel').addEventListener('click',()=>{histSel=new Set();openHist=null;buzz(8);renderHist()});
+$('seldone').addEventListener('click',()=>{histSel=null;renderHist()});
+$('selall').addEventListener('click',()=>{const h=visibleHist(),allOn=h.length&&h.every(g=>histSel.has(g.id));h.forEach(g=>allOn?histSel.delete(g.id):histSel.add(g.id));renderHist()});
+const selected=()=>hist().filter(g=>histSel&&histSel.has(g.id));
+$('selshare').addEventListener('click',()=>{
+ const gs=selected();if(!gs.length)return;
+ shareOrCopy(`🎲 Würfelpoker – ${gs.length} ${gs.length===1?'Spiel':'Spiele'}\n\n`+gs.slice().sort((a,b)=>a.t-b.t).map(g=>{
+  const ps=g.p.slice().sort((a,b)=>b.tot-a.tot).map(p=>`${p.n} ${p.tot}`).join(' · ');
+  return`${day(g.t)}${g.note&&g.note.trim()?' – '+noteLine(g.note):''}\n${ps}`}).join('\n\n'),'Würfelpoker-Spiele');
+});
+$('selexport').addEventListener('click',()=>{const gs=selected();if(gs.length)exportGames(gs)});
+$('seldel').addEventListener('click',()=>{
+ const n=histSel.size;if(!n||!confirm(`${n} ${n===1?'Spiel':'Spiele'} löschen? Das lässt sich nicht rückgängig machen.`))return;
+ store.set('wp-hist',hist().filter(g=>!histSel.has(g.id)));histSel=new Set();buzz(10);renderHist();
+});
+$('histimp').addEventListener('click',()=>$('importfile').click());
 $('hist').addEventListener('input',e=>{const t=e.target.closest('textarea.note');if(!t)return;setNote(t.dataset.id,t.value);
  const li=t.closest('li'),line=noteLine(t.value);let sm=li.querySelector('.h .nt');
  if(!line){if(sm)sm.remove();return}
  if(!sm){sm=document.createElement('small');sm.className='nt';li.querySelector('.h span').appendChild(sm)}sm.textContent=line});
-$('histclear').addEventListener('click',()=>{if(confirm('Ganze Historie und Bestenliste löschen?')){store.set('wp-hist',[]);renderHist()}});
 function renderTop(){
  const lb=leaderboard(),h=hist();
  const avg=lb.length?lb.reduce((a,e)=>a+e.tot,0)/lb.length:0;
@@ -456,27 +512,26 @@ function renderTop(){
 }
 
 /* ---------- Extras: Teilen, Export, Import ---------- */
-async function shareOrCopy(text){
- try{if(navigator.share){await navigator.share({title:'Würfelpoker – Bestenliste',text});return}}
+async function shareOrCopy(text,title='Würfelpoker – Bestenliste'){
+ try{if(navigator.share){await navigator.share({title,text});return}}
  catch(e){if(e.name==='AbortError')return}
  try{await navigator.clipboard.writeText(text);toast('In die Zwischenablage kopiert')}catch(e){toast('Teilen geht hier nicht')}
 }
 $('topshare').addEventListener('click',()=>{
  const lb=leaderboard().slice(0,20);
  if(!lb.length){toast('Noch keine Einträge');return}
- const day=t=>new Date(t).toLocaleDateString('de-DE');
  shareOrCopy('🎲 Würfelpoker – Bestenliste\n\n'+lb.map((e,i)=>`${i+1}. ${e.n} – ${e.tot} (${day(e.t)})`).join('\n'));
 });
-$('topexport').addEventListener('click',async()=>{
- const h=hist();if(!h.length){toast('Noch keine Spiele');return}
- const data=JSON.stringify({app:'wuerfelpoker',v:1,exported:Date.now(),games:h});
- const name=`wuerfelpoker-${new Date().toISOString().slice(0,10)}.json`;
+$('topexport').addEventListener('click',()=>{const h=hist();if(!h.length){toast('Noch keine Spiele');return}exportGames(h)});
+async function exportGames(games){
+ const data=JSON.stringify({app:'wuerfelpoker',v:1,exported:Date.now(),games});
+ const name=`wuerfelpoker-${games.length===1?'spiel':games.length+'-spiele'}-${new Date().toISOString().slice(0,10)}.json`;
  const file=new File([data],name,{type:'application/json'});
  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Würfelpoker-Spiele'});return}}
  catch(e){if(e.name==='AbortError')return}
  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();
  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
-});
+}
 $('topimport').addEventListener('click',()=>$('importfile').click());
 // Fremde Daten streng prüfen; Gesamtpunkte immer selbst nachrechnen
 function cleanGame(g){
@@ -506,7 +561,7 @@ $('importfile').addEventListener('change',async e=>{
   byId.set(g.id,g);h.push(g);added++;
  }
  h.sort((a,b)=>b.t-a.t);store.set('wp-hist',h.slice(0,MAXHIST));
- buzz(10);renderTop();
+ buzz(10);if(!$('v-hist').hidden)renderHist();else renderTop();
  toast(added?`${added} ${added===1?'Spiel':'Spiele'} übernommen`:notes?`${notes} Notizen ergänzt`:'Nichts Neues dabei',2200);
  if(bad)setTimeout(()=>toast(`${bad} ungültige Einträge übersprungen`,2200),2300);
 });

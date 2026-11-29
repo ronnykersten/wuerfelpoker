@@ -186,6 +186,17 @@ table.pad{border-collapse:collapse;width:100%;font-size:14px}
 .top li.medal b{color:var(--brass2)}
 .stats{display:flex;gap:8px;margin:0 0 12px}
 .share{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.share.two{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px}
+.faces{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:0 0 12px;padding:8px;border-radius:14px;background:light-dark(#fbf3e6,#2a1c16)}
+.faces .mini{max-width:52px}
+.mini.empty{background:transparent;box-shadow:none;border:2px dashed var(--line);cursor:default}
+.mini.kept{box-shadow:inset 0 0 0 3px var(--felt),0 2px 4px rgba(0,0,0,.15)}
+.search{display:block;width:100%;height:44px;margin:0 0 10px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 16px Nunito,sans-serif;-webkit-user-select:text;user-select:text}
+.selbar{margin:0 0 10px;padding:10px;border-radius:14px;background:light-dark(#fbf3e6,#2a1c16)}
+.selinfo{display:flex;align-items:center;gap:8px;margin:0 0 8px}
+.selinfo span{flex:1;text-align:center;font-weight:800;font-size:14px}
+.hist .h .ck{flex:none;width:24px;height:24px;border-radius:7px;border:2px solid var(--line);display:grid;place-items:center;align-self:center;font:900 14px Nunito,sans-serif;color:#3a1a05}
+.hist .h .ck.on{background:var(--brass);border-color:var(--brass)}
 .stats div{flex:1;border-radius:14px;background:light-dark(#fbf3e6,#2a1c16);padding:8px 10px;font-size:12px;color:var(--mute);font-weight:700}
 .stats b{display:block;font:400 22px "Lilita One",sans-serif;color:var(--ink)}
 .rank{list-style:none;margin:0 0 18px;padding:0;text-align:left}
@@ -262,17 +273,24 @@ table.pad{border-collapse:collapse;width:100%;font-size:14px}
   </section>
   <section class="card" id="padtip" hidden>
    <h2>Tipp-Rechner</h2>
-   <p class="empty">Gib deine echten Würfel ein und erfahre den besten Zug. Würfel antippen ändert die Augenzahl.</p>
+   <p class="empty">Tippe die Augenzahlen deiner echten Würfel an, sie füllen die Würfel der Reihe nach. Einen Würfel oben antippen nimmt ihn wieder raus.</p>
    <div class="seg" id="tpplayer"></div>
    <div class="seg" id="tproll"><button data-r="1">1. Wurf</button><button data-r="2">2. Wurf</button><button data-r="3">3. Wurf</button></div>
    <div class="minidice" id="tpdice"></div>
+   <div class="faces" id="tpfaces"></div>
    <div class="tipout" id="tpout"></div>
+   <div class="share two"><button class="btn" id="tpclear">Leeren</button><button class="btn" id="tpnext">Nächster Wurf</button></div>
   </section>
  </div>
 
  <div id="v-hist" hidden>
   <section class="card">
-   <div class="cardhead"><h2>Historie</h2><button class="btn" id="histclear">Löschen</button></div>
+   <div class="cardhead"><h2>Historie</h2><button class="btn" id="histsel">Auswählen</button><button class="btn" id="histimp">Importieren</button></div>
+   <input class="search" id="histq" type="search" placeholder="Suchen: Name, Notiz oder Datum" aria-label="Historie durchsuchen" autocomplete="off">
+   <div class="selbar" id="selbar" hidden>
+    <div class="selinfo"><button class="btn" id="selall">Alle</button><span id="selcount"></span><button class="btn" id="seldone">Fertig</button></div>
+    <div class="share"><button class="btn" id="selshare">Teilen</button><button class="btn" id="selexport">Exportieren</button><button class="btn" id="seldel">Löschen</button></div>
+   </div>
    <ul class="hist" id="hist"></ul>
   </section>
  </div>
