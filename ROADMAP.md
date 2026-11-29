@@ -11,6 +11,7 @@ Umschaltbar über „Extras“ oben rechts. Der klassische Modus bleibt unverän
 - [x] Notizblock für echt gespielte Spiele, mit Tipp-Rechner für die echten Würfel
 - [x] Historie aller beendeten Spiele (alle Modi)
 - [x] Bestenliste aller Zeiten
+- [x] Notiz zu jedem fertigen Spiel (Ort, Besonderheiten)
 
 ## Später
 

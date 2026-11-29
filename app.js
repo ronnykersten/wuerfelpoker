@@ -173,11 +173,15 @@ function undo(){if(!undoSnap)return;st=undoSnap;undoSnap=null;buzz(10);render()}
 
 /* ---------- Historie ---------- */
 const hist=()=>store.get('wp-hist')||[];
-function record(players,src,id){
+function record(players,src,id,note){
  const h=hist();if(h.some(e=>e.id===id))return;
- h.unshift({id,t:Date.now(),src,p:players.map(p=>({n:p.name,sc:p.sc,tot:total(p.sc)}))});
+ h.unshift({id,t:Date.now(),src,p:players.map(p=>({n:p.name,sc:p.sc,tot:total(p.sc)})),note:note||''});
  store.set('wp-hist',h.slice(0,1000));
 }
+// Notiz (Ort, Besonderheiten) zu einem gespeicherten Spiel
+const noteOf=id=>(hist().find(e=>e.id===id)||{}).note||'';
+function setNote(id,text){const h=hist(),g=h.find(e=>e.id===id);if(!g)return;g.note=text.slice(0,500);store.set('wp-hist',h)}
+const noteLine=n=>n.trim().split('\n')[0];
 function leaderboard(){
  const all=[];hist().forEach(g=>g.p.forEach(p=>all.push({n:p.n,tot:p.tot,t:g.t,src:g.src})));
  return all.sort((a,b)=>b.tot-a.tot||a.t-b.t);
@@ -208,6 +212,7 @@ function finish(){
   }
   if(isNew){confetti(200);chime()}
  }
+ $('overnote').hidden=!prefs.plus;$('overnote').value=noteOf(st.id);
  $('over').classList.add('show');
 }
 function newGame(names){st=fresh(names||st.players.map(p=>p.name));undoSnap=null;$('over').classList.remove('show');st.dice.forEach((_,i)=>orient(i,false));render()}
@@ -215,6 +220,7 @@ function newGame(names){st=fresh(names||st.players.map(p=>p.name));undoSnap=null
 $('roll').addEventListener('click',roll);
 $('undo').addEventListener('click',undo);
 $('again').addEventListener('click',()=>{buzz(10);newGame()});
+$('overnote').addEventListener('input',e=>setNote(st.id,e.target.value));
 diceEl.addEventListener('click',e=>{const d=e.target.closest('.die');if(d)hold(+d.dataset.i)});
 document.querySelector('.sheet').addEventListener('click',e=>{const r=e.target.closest('.row');if(r)pick(r.dataset.k)});
 function setPref(k,btn){prefs[k]=!prefs[k];btn.setAttribute('aria-pressed',prefs[k]);savePrefs();if(k==='hap'&&prefs.hap)buzz(12)}
@@ -367,12 +373,15 @@ function renderPad(){
  body.innerHTML=`<div class="padwrap"><table class="pad"><thead><tr><th></th>${P.map(p=>`<th>${esc(p.name)}</th>`).join('')}</tr></thead><tbody>
   ${rows('up')}${sum('Summe oben',upSum)}${sum('Bonus',s=>upSum(s)>=63?'+35':`noch ${63-upSum(s)}`)}
   ${rows('low')}${sum('Summe unten',lowSum)}${sum('Gesamt',total,'tot')}</tbody></table></div>
+  <textarea class="note" id="padnote" rows="2" maxlength="500" placeholder="Notiz zum Spiel, z. B. Ort oder Besonderheiten (optional)"></textarea>
   <div class="controls"><button class="roll" id="padfin" ${P.every(p=>full(p.sc))?'':'disabled'}>Spiel abschließen<small>${P.every(p=>full(p.sc))?'in der Historie speichern':'noch nicht alle Felder voll'}</small></button></div>`;
+ $('padnote').value=pad.note||'';
  renderPadTip();
 }
+$('padbody').addEventListener('input',e=>{if(e.target.id==='padnote'){pad.note=e.target.value;savePad()}});
 $('padbody').addEventListener('click',e=>{
  if(e.target.closest('#padstart')){openSetup('Neuer Block',[prefs.me],names=>{pad={id:uid(),players:names.map(n=>({name:n,sc:{}}))};tp={p:0,dice:[0,0,0,0,0],roll:1};savePad();renderPad()});return}
- if(e.target.closest('#padfin')){record(pad.players,'pad',pad.id);pad=null;savePad();buzzPattern([0,80]);chime();toast('In der Historie gespeichert');renderPad();return}
+ if(e.target.closest('#padfin')){record(pad.players,'pad',pad.id,pad.note);pad=null;savePad();buzzPattern([0,80]);chime();toast('In der Historie gespeichert');renderPad();return}
  const b=e.target.closest('button[data-k]');if(!b)return;
  const p=pad.players[+b.dataset.p],k=b.dataset.k;
  pickCtx={p:+b.dataset.p,k};
@@ -430,10 +439,14 @@ function renderHist(){
  $('histclear').hidden=!h.length;
  $('hist').innerHTML=h.length?h.map(g=>{
   const best=Math.max(...g.p.map(p=>p.tot)),names=g.p.map(p=>p.tot===best&&g.p.length>1?`<strong>${esc(p.n)} ${p.tot}</strong>`:`${esc(p.n)} ${p.tot}`).join(' · ');
-  return`<li><button class="h" data-id="${esc(g.id)}" aria-expanded="${openHist===g.id}"><span>${names}<small>${when(g.t)} · ${SRC[g.src]||''}</small></span><b>${best}</b></button>${openHist===g.id?`<div class="d">${detailTable(g)}</div>`:''}</li>`;
+  return`<li><button class="h" data-id="${esc(g.id)}" aria-expanded="${openHist===g.id}"><span>${names}<small>${when(g.t)} · ${SRC[g.src]||''}</small>${g.note&&g.note.trim()?`<small class="nt">${esc(noteLine(g.note))}</small>`:''}</span><b>${best}</b></button>${openHist===g.id?`<div class="d"><textarea class="note" data-id="${esc(g.id)}" rows="2" maxlength="500" placeholder="Notiz, z. B. Ort oder Besonderheiten">${esc(g.note||'')}</textarea>${detailTable(g)}</div>`:''}</li>`;
  }).join(''):'<li><p class="empty">Noch keine Spiele beendet. Fertige Spiele aus allen Modi landen hier.</p></li>';
 }
 $('hist').addEventListener('click',e=>{const b=e.target.closest('.h');if(!b)return;openHist=openHist===b.dataset.id?null:b.dataset.id;renderHist()});
+$('hist').addEventListener('input',e=>{const t=e.target.closest('textarea.note');if(!t)return;setNote(t.dataset.id,t.value);
+ const li=t.closest('li'),line=noteLine(t.value);let sm=li.querySelector('.h .nt');
+ if(!line){if(sm)sm.remove();return}
+ if(!sm){sm=document.createElement('small');sm.className='nt';li.querySelector('.h span').appendChild(sm)}sm.textContent=line});
 $('histclear').addEventListener('click',()=>{if(confirm('Ganze Historie und Bestenliste löschen?')){store.set('wp-hist',[]);renderHist()}});
 function renderTop(){
  const lb=leaderboard(),h=hist();

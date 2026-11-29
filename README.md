@@ -22,7 +22,9 @@ Modi haben ihr eigenes laufendes Spiel.
   welches Feld eintragen) und den erwarteten Endstand. Antippen übernimmt die Auswahl.
 - **Notizblock**: Punkte eines Spiels mit echten Würfeln eintragen, die App rechnet
   zusammen. Mit Tipp-Rechner für die echten Würfel.
-- **Historie**: alle beendeten Spiele aus allen Modi, mit Einzelwertung
+- **Historie**: alle beendeten Spiele aus allen Modi, mit Einzelwertung und Notiz
+  (z. B. Ort oder Besonderheiten); die Notiz lässt sich am Spielende, im Notizblock
+  oder nachträglich in der Historie eintragen
 - **Bestenliste** aller Zeiten mit Statistik
 
 ### Wie der Tipp rechnet
