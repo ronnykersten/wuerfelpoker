@@ -15,6 +15,7 @@ Umschaltbar über „Extras“ oben rechts. Der klassische Modus bleibt unverän
 - [x] Bestenliste teilen (Text) und zwischen Geräten abgleichen (Export/Import)
 - [x] Historie: Suche und Auswahl, ausgewählte Spiele teilen, exportieren, löschen
 - [x] Tipp-Rechner: schnelle Würfeleingabe, „Nächster Wurf“ behält die empfohlenen Würfel
+- [x] Tipp-Rechner: empfohlenen Wert direkt in den Notizblock eintragen
 
 ## Später
 

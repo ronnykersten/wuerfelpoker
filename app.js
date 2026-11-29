@@ -314,7 +314,7 @@ function adviceFor(s,dice,left){
  return{
   main:'Tipp: '+(b.pick?say(b):b.keep.length?`${faces(b.keep)} behalten, Rest neu würfeln`:'alle neu würfeln'),
   sub:`Ø Endstand ${fmt(base+b.v)}`+(alt?` · danach: ${say(alt)} (−${fmt(b.v-alt.v)})`:''),
-  keep:b.keep||null,pickK:b.pick?b.pick.k:null};
+  keep:b.keep||null,pickK:b.pick?b.pick.k:null,pickPts:b.pick?b.pick.pts:null};
 }
 // Welche Würfel (Positionen) entsprechen den Werten? Gehaltene zuerst.
 function keepPositions(dice,keep,held){
@@ -386,8 +386,10 @@ $('padbody').addEventListener('click',e=>{
  const p=pad.players[+b.dataset.p],k=b.dataset.k;
  pickCtx={p:+b.dataset.p,k};
  $('pickt').textContent=NAME[k];
- $('picks').textContent=pad.players.length>1?p.name:'Punkte wählen';
- $('vals').innerHTML=padValues(k).map(v=>`<button data-v="${v}" class="${p.sc[k]===v?'cur':''}">${v}</button>`).join('');
+ // Sind für diesen Spieler Würfel im Tipp-Rechner eingegeben, den passenden Wert markieren
+ const dv=tp.p===+b.dataset.p&&!tp.dice.includes(0)?score(k,tp.dice):null;
+ $('picks').textContent=(pad.players.length>1?p.name:'Punkte wählen')+(dv!==null?` · aus deinen Würfeln: ${dv}`:'');
+ $('vals').innerHTML=padValues(k).map(v=>`<button data-v="${v}" class="${p.sc[k]===v?'cur':''}${v===dv?' fromdice':''}">${v}</button>`).join('');
  $('pickclr').hidden=!(k in p.sc);
  $('picker').classList.add('show');
 });
@@ -407,7 +409,7 @@ $('padnew').addEventListener('click',()=>{
 // Tipp-Rechner für echte Würfel
 // Augenzahl unten antippen füllt den nächsten freien Würfel; Würfel oben antippen leert ihn.
 const newTp=(p=0)=>({p,dice:[0,0,0,0,0],kept:[0,0,0,0,0],roll:1});
-let tp=newTp(),tpAdv=null;
+let tp=newTp(),tpAdv=null,tpPick=null;
 const pips=v=>Array.from({length:9},(_,p)=>`<i class="${PIPS[v].includes(p)?'on':''}"></i>`).join('');
 const miniHTML=(v,cls)=>v?`<button class="mini${v===1?' red':''}${cls}" aria-label="Würfel: ${v}, antippen zum Entfernen">${pips(v)}</button>`:`<button class="mini empty" aria-label="Würfel: leer" tabindex="-1"></button>`;
 $('tpfaces').innerHTML=[1,2,3,4,5,6].map(v=>`<button class="mini${v===1?' red':''}" data-v="${v}" aria-label="${v} eingeben">${pips(v)}</button>`).join('');
@@ -418,19 +420,20 @@ function renderPadTip(){
  $('tpplayer').innerHTML=pad.players.map((p,i)=>`<button data-p="${i}" aria-pressed="${i===tp.p}">${esc(p.name)}</button>`).join('');
  $('tproll').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.r===tp.roll));
  const s=pad.players[tp.p].sc,out=$('tpout'),n=tp.dice.filter(v=>v).length;
- let adv=null,pickNow=false;
+ let adv=null,pickNow=false;tpPick=null;
  if(full(s))out.innerHTML='Alle Felder sind voll.';
  else if(n<5)out.innerHTML=`Noch ${5-n} Würfel eingeben<small>${tp.kept.some(k=>k)?'Die behaltenen Würfel sind schon gesetzt.':'Augenzahlen unten antippen.'}</small>`;
  else if(!TAB){out.textContent=tabErr?'Tipp gerade nicht verfügbar.':'Tipp wird berechnet …';if(!tabErr)loadTable().then(renderPadTip,renderPadTip)}
  else{
   const a=adviceFor(s,tp.dice,3-tp.roll);
-  if(a.keep&&tp.roll<3)adv=keepPositions(tp.dice,a.keep,tp.kept);else pickNow=true;
+  if(a.keep&&tp.roll<3)adv=keepPositions(tp.dice,a.keep,tp.kept);else{pickNow=true;if(a.pickK)tpPick={k:a.pickK,pts:a.pickPts}}
   out.innerHTML=`${esc(a.main)}<small>${esc(a.sub)}</small>`;
  }
  tpAdv=adv;
  $('tpdice').innerHTML=tp.dice.map((v,i)=>miniHTML(v,(adv&&adv.includes(i)?' adv':'')+(tp.kept[i]?' kept':''))).join('');
  const nb=$('tpnext');
- nb.textContent=adv?'Nächster Wurf':'Neue Runde';
+ nb.textContent=adv?'Nächster Wurf':tpPick?'Ins Feld eintragen':'Neue Runde';
+ nb.setAttribute('aria-label',tpPick?`${NAME[tpPick.k]} mit ${tpPick.pts} Punkten eintragen`:nb.textContent);
  nb.disabled=!adv&&!pickNow;
  $('tpclear').disabled=n===0;
 }
@@ -443,8 +446,20 @@ $('tpfaces').addEventListener('click',e=>{
 $('tpdice').addEventListener('click',e=>{const b=e.target.closest('.mini');if(!b||b.classList.contains('empty'))return;const i=[...$('tpdice').children].indexOf(b);tp.dice[i]=0;tp.kept[i]=0;buzz(6);renderPadTip()});
 $('tpclear').addEventListener('click',()=>{tp.dice=[0,0,0,0,0];tp.kept=[0,0,0,0,0];buzz(6);renderPadTip()});
 $('tpnext').addEventListener('click',()=>{
- if(tpAdv){const k=tpAdv;tp.dice=tp.dice.map((v,i)=>k.includes(i)?v:0);tp.kept=tp.dice.map(v=>v?1:0);tp.roll++}
- else tp=newTp(pad?(tp.p+1)%pad.players.length:0);
+ if(tpAdv){const k=tpAdv;tp.dice=tp.dice.map((v,i)=>k.includes(i)?v:0);tp.kept=tp.dice.map(v=>v?1:0);tp.roll++;buzz(8);renderPadTip();return}
+ if(tpPick&&pad){
+  // Empfohlenen Wert in den Block übernehmen, dann nächste Runde für den nächsten Spieler
+  const i=tp.p,{k,pts}=tpPick,pl=pad.players[i];
+  pl.sc[k]=pts;savePad();
+  tp=newTp((i+1)%pad.players.length);
+  renderPad();
+  const cell=document.querySelector(`#padbody button[data-p="${i}"][data-k="${k}"]`);
+  if(cell)cell.classList.add('flash');
+  buzzPattern([0,80]);if(pts)chime();
+  toast(`${pad.players.length>1?pl.name+': ':''}${NAME[k]} ${pts}`);
+  return;
+ }
+ tp=newTp(pad?(tp.p+1)%pad.players.length:0);
  buzz(8);renderPadTip();
 });
 $('tproll').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tp.roll=+b.dataset.r;renderPadTip()});
