@@ -12,8 +12,16 @@ Umschaltbar über „Extras“ oben rechts. Der klassische Modus bleibt unverän
 - [x] Historie aller beendeten Spiele (alle Modi)
 - [x] Bestenliste aller Zeiten
 - [x] Notiz zu jedem fertigen Spiel (Ort, Besonderheiten)
+- [x] Bestenliste teilen (Text) und zwischen Geräten abgleichen (Export/Import)
 
 ## Später
+
+### Online-Bestenliste
+
+Gemeinsame Live-Bestenliste für eine Gruppe, statt Abgleich per Datei.
+Braucht einen Server (z. B. Cloudflare Workers + D1), passt daher zum Cloudflare-Umzug.
+Offene Fragen: Zugang (Gruppencode?), Namen online, Schutz gegen gefälschte Ergebnisse,
+CSP für den Server öffnen.
 
 ### Deployment auf Cloudflare Pages mit Staging
 

@@ -172,11 +172,11 @@ function pick(k){
 function undo(){if(!undoSnap)return;st=undoSnap;undoSnap=null;buzz(10);render()}
 
 /* ---------- Historie ---------- */
-const hist=()=>store.get('wp-hist')||[];
+const hist=()=>store.get('wp-hist')||[],MAXHIST=3000;
 function record(players,src,id,note){
  const h=hist();if(h.some(e=>e.id===id))return;
  h.unshift({id,t:Date.now(),src,p:players.map(p=>({n:p.name,sc:p.sc,tot:total(p.sc)})),note:note||''});
- store.set('wp-hist',h.slice(0,1000));
+ store.set('wp-hist',h.slice(0,MAXHIST));
 }
 // Notiz (Ort, Besonderheiten) zu einem gespeicherten Spiel
 const noteOf=id=>(hist().find(e=>e.id===id)||{}).note||'';
@@ -454,6 +454,62 @@ function renderTop(){
  $('stats').innerHTML=`<div>Spiele<b>${h.length}</b></div><div>Ø Punkte<b>${lb.length?Math.round(avg):'–'}</b></div><div>Rekord<b>${lb.length?lb[0].tot:'–'}</b></div>`;
  $('top').innerHTML=lb.length?lb.slice(0,20).map((e,i)=>`<li class="${i<3?'medal':''}"><span>${esc(e.n)}<small>${when(e.t)} · ${SRC[e.src]||''}</small></span><b>${e.tot}</b></li>`).join(''):'<p class="empty">Noch keine Einträge.</p>';
 }
+
+/* ---------- Extras: Teilen, Export, Import ---------- */
+async function shareOrCopy(text){
+ try{if(navigator.share){await navigator.share({title:'Würfelpoker – Bestenliste',text});return}}
+ catch(e){if(e.name==='AbortError')return}
+ try{await navigator.clipboard.writeText(text);toast('In die Zwischenablage kopiert')}catch(e){toast('Teilen geht hier nicht')}
+}
+$('topshare').addEventListener('click',()=>{
+ const lb=leaderboard().slice(0,20);
+ if(!lb.length){toast('Noch keine Einträge');return}
+ const day=t=>new Date(t).toLocaleDateString('de-DE');
+ shareOrCopy('🎲 Würfelpoker – Bestenliste\n\n'+lb.map((e,i)=>`${i+1}. ${e.n} – ${e.tot} (${day(e.t)})`).join('\n'));
+});
+$('topexport').addEventListener('click',async()=>{
+ const h=hist();if(!h.length){toast('Noch keine Spiele');return}
+ const data=JSON.stringify({app:'wuerfelpoker',v:1,exported:Date.now(),games:h});
+ const name=`wuerfelpoker-${new Date().toISOString().slice(0,10)}.json`;
+ const file=new File([data],name,{type:'application/json'});
+ try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Würfelpoker-Spiele'});return}}
+ catch(e){if(e.name==='AbortError')return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();
+ setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
+});
+$('topimport').addEventListener('click',()=>$('importfile').click());
+// Fremde Daten streng prüfen; Gesamtpunkte immer selbst nachrechnen
+function cleanGame(g){
+ if(!g||typeof g!=='object'||typeof g.id!=='string'||!g.id||g.id.length>40)return null;
+ if(typeof g.t!=='number'||!isFinite(g.t)||!Array.isArray(g.p)||!g.p.length||g.p.length>6)return null;
+ const p=[];
+ for(const pl of g.p){
+  if(!pl||typeof pl.n!=='string'||!pl.sc||typeof pl.sc!=='object')return null;
+  const sc={};
+  for(const c of CATS){if(c.k in pl.sc){const v=pl.sc[c.k];if(!padValues(c.k).includes(v))return null;sc[c.k]=v}}
+  if(Object.keys(sc).length!==CATS.length)return null;
+  p.push({n:pl.n.trim().slice(0,16)||'?',sc,tot:total(sc)});
+ }
+ return{id:g.id,t:g.t,src:g.src in SRC?g.src:'plus',p,note:typeof g.note==='string'?g.note.slice(0,500):''};
+}
+$('importfile').addEventListener('change',async e=>{
+ const f=e.target.files[0];e.target.value='';if(!f)return;
+ let data;
+ try{if(f.size>5e6)throw 0;data=JSON.parse(await f.text())}catch(err){toast('Datei nicht lesbar');return}
+ if(!data||data.app!=='wuerfelpoker'||!Array.isArray(data.games)){toast('Keine Würfelpoker-Datei');return}
+ const h=hist(),byId=new Map(h.map(g=>[g.id,g]));
+ let added=0,notes=0,bad=0;
+ for(const raw of data.games){
+  const g=cleanGame(raw);if(!g){bad++;continue}
+  const own=byId.get(g.id);
+  if(own){if(!(own.note||'').trim()&&g.note.trim()){own.note=g.note;notes++}continue}
+  byId.set(g.id,g);h.push(g);added++;
+ }
+ h.sort((a,b)=>b.t-a.t);store.set('wp-hist',h.slice(0,MAXHIST));
+ buzz(10);renderTop();
+ toast(added?`${added} ${added===1?'Spiel':'Spiele'} übernommen`:notes?`${notes} Notizen ergänzt`:'Nichts Neues dabei',2200);
+ if(bad)setTimeout(()=>toast(`${bad} ungültige Einträge übersprungen`,2200),2300);
+});
 
 /* ---------- Schütteln zum Würfeln ---------- */
 const shk=$('shk');let shakeOn=false,lastShake=0,lastMag=null;

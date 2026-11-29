@@ -185,6 +185,7 @@ table.pad{border-collapse:collapse;width:100%;font-size:14px}
 .top li b{font:400 22px "Lilita One",sans-serif;font-variant-numeric:tabular-nums}
 .top li.medal b{color:var(--brass2)}
 .stats{display:flex;gap:8px;margin:0 0 12px}
+.share{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .stats div{flex:1;border-radius:14px;background:light-dark(#fbf3e6,#2a1c16);padding:8px 10px;font-size:12px;color:var(--mute);font-weight:700}
 .stats b{display:block;font:400 22px "Lilita One",sans-serif;color:var(--ink)}
 .rank{list-style:none;margin:0 0 18px;padding:0;text-align:left}
@@ -281,6 +282,16 @@ table.pad{border-collapse:collapse;width:100%;font-size:14px}
    <h2>Bestenliste aller Zeiten</h2>
    <div class="stats" id="stats"></div>
    <ol class="top" id="top"></ol>
+  </section>
+  <section class="card">
+   <h2>Teilen und abgleichen</h2>
+   <p class="empty">„Teilen“ schickt die Top 20 als Text. Zum Abgleichen exportierst du deine Spiele als Datei und schickst sie den anderen; die importieren sie. Doppelte Spiele werden erkannt, eigene Notizen bleiben erhalten.</p>
+   <div class="share">
+    <button class="btn" id="topshare">Teilen</button>
+    <button class="btn" id="topexport">Exportieren</button>
+    <button class="btn" id="topimport">Importieren</button>
+   </div>
+   <input type="file" id="importfile" accept="application/json,.json" hidden>
   </section>
  </div>
 </div>
