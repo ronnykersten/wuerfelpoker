@@ -38,6 +38,7 @@ async function step(name, fn) { const t = Date.now(); await fn(); console.log(`â
     await step('Klassischer Modus', async () => {
       const p = await page();
       assert.ok(await p.isHidden('#tabs'));
+      assert.strictEqual(await p.$('#hap'), null, 'kein Vibrations-Knopf');
       await p.click('#roll'); await p.click('.die[data-i="0"]'); await p.click('#roll');
       const g = await ls(p, 'wp-game');
       assert.strictEqual(g.left, 1); assert.strictEqual(g.held[0], 1);

@@ -5,7 +5,6 @@ Ein Würfelspiel im Stil des klassischen Fünf-Würfel-Spiels, gebaut als Webanw
 - 3D-Würfel mit CSS-Animationen
 - Würfel antippen zum Festhalten, drei Würfe pro Runde
 - Punkteblock mit 13 Feldern und Bonus ab 63 Punkten oben
-- Haptik auf dem iPhone über den `<input type="checkbox" switch>`-Trick (iOS 18+), auf Android über `navigator.vibrate()`
 - Sound über die Web Audio API
 - Bestwert und laufendes Spiel im `localStorage`
 - PWA: zum Home-Bildschirm hinzufügen, Vollbild, offline spielbar
@@ -102,7 +101,7 @@ Jeder Push auf `main` veröffentlicht die Seite nach bestandenen Tests über Git
 ## Dateien
 
 - `index.html`: Aufbau und Styles
-- `app.js`: Spiellogik, Animationen, Haptik, Sound, Extras-Modus
+- `app.js`: Spiellogik, Animationen, Sound, Extras-Modus
 - `solver.js`: Wertung und optimale Strategie (Browser und Node)
 - `strategy.bin`: vorberechnete Strategietabelle
 - `tools/build-strategy.js`: erzeugt `strategy.bin`

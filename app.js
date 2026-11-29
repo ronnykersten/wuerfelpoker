@@ -16,7 +16,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const fmt=n=>(Math.round(n*10)/10).toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1});
 const score=WPSolver.score;
 
-const prefs=Object.assign({snd:true,hap:true,plus:false,tip:false,tab:'game',me:'Ich'},store.get('wp-prefs')||{});
+const prefs=Object.assign({snd:true,plus:false,tip:false,tab:'game',me:'Ich'},store.get('wp-prefs')||{});
 const savePrefs=()=>store.set('wp-prefs',prefs);
 
 /* ---------- Spielstand ----------
@@ -85,16 +85,6 @@ function render(){
  store.set(gameKey(),st);
 }
 
-/* ---------- Haptik ---------- */
-const hl=document.createElement('label'),hi=document.createElement('input');
-hi.type='checkbox';hi.setAttribute('switch','');hl.appendChild(hi);hl.style.display='none';hl.setAttribute('aria-hidden','true');document.body.appendChild(hl);
-function buzz(ms){
- if(!prefs.hap)return;
- try{if(typeof navigator.vibrate==='function'&&navigator.vibrate(ms))return}catch(e){}
- try{hl.click()}catch(e){}
-}
-function buzzPattern(times){times.forEach(t=>t?setTimeout(()=>buzz(14),t):buzz(14))}
-
 /* ---------- Ton ---------- */
 let ac=null;
 function audio(){if(!prefs.snd)return null;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){ac=null}return ac}
@@ -140,20 +130,19 @@ function roll(){
   const el=dieEls[i];el.classList.remove('hop');el.offsetWidth;el.classList.add('hop');
   orient(i,true);
  });
- buzzPattern([0,180,420,640]);
  [0,.12,.2,.35,.42,.62,.75].forEach((t,j)=>clack(t,j<3?.55:.35,j<3?1600:2200));
  render();
  const s=sc();
  setTimeout(()=>{
   const c=[0,0,0,0,0,0,0];st.dice.forEach(v=>c[v]++);
-  if(c.includes(5)&&!('p5' in s)){toast('Würfelpoker!');confetti(180);chime();buzzPattern([0,90,180])}
+  if(c.includes(5)&&!('p5' in s)){toast('Würfelpoker!');confetti(180);chime();}
   else if(score('gs',st.dice)&&!('gs' in s))toast('Große Straße!');
   else if(score('fh',st.dice)&&!('fh' in s))toast('Full House!');
  },950);
 }
 function hold(i){
  if(st.left===3)return;
- st.held[i]=st.held[i]?0:1;buzz(10);clack(0,.25,2600);render();
+ st.held[i]=st.held[i]?0:1;clack(0,.25,2600);render();
 }
 function pick(k){
  const s=sc();
@@ -166,13 +155,13 @@ function pick(k){
  if(switched)st.cur=(st.cur+1)%st.players.length;
  const r=$('r-'+k);r.classList.remove('flash');r.offsetWidth;
  render();if(!switched)r.classList.add('flash');
- if(v){buzzPattern([0,80]);chime()}else buzz(20);
+ if(v)chime();
  const gotBonus=upBefore<63&&upSum(s)>=63;
  if(gotBonus){toast(switched?`${name}: Bonus +35!`:'Bonus +35!');confetti(90)}
  if(st.players.every(p=>full(p.sc)))setTimeout(finish,700);
  else if(switched){const g=st.id,c=st.cur;setTimeout(()=>{if(st.id===g&&st.cur===c&&st.left===3&&!$('v-game').hidden)toast(`${st.players[c].name} ist dran`)},gotBonus?1700:250)}
 }
-function undo(){if(!undoSnap)return;st=undoSnap;undoSnap=null;lastReview=undoReview;buzz(10);render()}
+function undo(){if(!undoSnap)return;st=undoSnap;undoSnap=null;lastReview=undoReview;render()}
 
 /* ---------- Historie ---------- */
 const hist=()=>store.get('wp-hist')||[],MAXHIST=3000;
@@ -223,14 +212,13 @@ function newGame(names){st=fresh(names||st.players.map(p=>p.name));undoSnap=null
 
 $('roll').addEventListener('click',roll);
 $('undo').addEventListener('click',undo);
-$('again').addEventListener('click',()=>{buzz(10);newGame()});
+$('again').addEventListener('click',()=>{newGame()});
 $('overnote').addEventListener('input',e=>setNote(st.id,e.target.value));
 diceEl.addEventListener('click',e=>{const d=e.target.closest('.die');if(d)hold(+d.dataset.i)});
 document.querySelector('.sheet').addEventListener('click',e=>{const r=e.target.closest('.row');if(r)pick(r.dataset.k)});
-function setPref(k,btn){prefs[k]=!prefs[k];btn.setAttribute('aria-pressed',prefs[k]);savePrefs();if(k==='hap'&&prefs.hap)buzz(12)}
+function setPref(k,btn){prefs[k]=!prefs[k];btn.setAttribute('aria-pressed',prefs[k]);savePrefs()}
 $('snd').addEventListener('click',e=>setPref('snd',e.currentTarget));
-$('hap').addEventListener('click',e=>setPref('hap',e.currentTarget));
-$('snd').setAttribute('aria-pressed',prefs.snd);$('hap').setAttribute('aria-pressed',prefs.hap);
+$('snd').setAttribute('aria-pressed',prefs.snd);
 
 /* ---------- Extras: Modus und Tabs ---------- */
 function applyMode(){
@@ -244,7 +232,7 @@ function setMode(on){
  prefs.plus=on;savePrefs();
  st=loadGame();undoSnap=null;lastReview=null;$('over').classList.remove('show');
  st.dice.forEach((_,i)=>orient(i,false));
- applyMode();render();buzz(10);
+ applyMode();render();
  if(st.players.every(p=>full(p.sc)))finish();
 }
 $('mode').addEventListener('click',()=>setMode(!prefs.plus));
@@ -254,7 +242,7 @@ function showTab(t){
  if(t==='pad')renderPad();if(t==='hist')renderHist();if(t==='top')renderTop();
  renderBackup();
 }
-$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;prefs.tab=b.dataset.tab;savePrefs();buzz(8);showTab(prefs.tab)});
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;prefs.tab=b.dataset.tab;savePrefs();showTab(prefs.tab)});
 
 /* ---------- Extras: Spieler ---------- */
 function renderPlayers(){
@@ -288,7 +276,7 @@ $('setupx').addEventListener('click',()=>$('setup').classList.remove('show'));
 $('go').addEventListener('click',()=>{
  const names=[...$('names').querySelectorAll('input')].map((i,n)=>i.value.trim()||`Spieler ${n+1}`);
  prefs.me=names[0];savePrefs();
- $('setup').classList.remove('show');buzz(10);
+ $('setup').classList.remove('show');
  if(setupCb)setupCb(names);
 });
 
@@ -389,10 +377,10 @@ function renderAdvice(){
  }
  if(a.pickK)$('r-'+a.pickK).classList.add('adv');
 }
-$('tip').addEventListener('click',e=>{prefs.tip=!prefs.tip;savePrefs();e.currentTarget.setAttribute('aria-pressed',prefs.tip);buzz(8);render()});
+$('tip').addEventListener('click',e=>{prefs.tip=!prefs.tip;savePrefs();e.currentTarget.setAttribute('aria-pressed',prefs.tip);render()});
 $('advice').addEventListener('click',()=>{
  if(tabErr){tabErr=false;render();return}
- if(advKeep&&advKeep.some((h,i)=>h!==st.held[i])){st.held=advKeep.slice();buzz(10);clack(0,.25,2600);render()}
+ if(advKeep&&advKeep.some((h,i)=>h!==st.held[i])){st.held=advKeep.slice();clack(0,.25,2600);render()}
 });
 
 /* ---------- Extras: Notizblock ---------- */
@@ -421,9 +409,9 @@ function renderPad(){
 }
 $('padbody').addEventListener('input',e=>{if(e.target.id==='padnote'){pad.note=e.target.value;savePad()}});
 $('padbody').addEventListener('click',e=>{
- const pn=e.target.closest('[data-pp]');if(pn){tp=newTp(+pn.dataset.pp);buzz(6);renderPad();return}
+ const pn=e.target.closest('[data-pp]');if(pn){tp=newTp(+pn.dataset.pp);renderPad();return}
  if(e.target.closest('#padstart')){openSetup('Neuer Block',[prefs.me],names=>{pad={id:uid(),players:names.map(n=>({name:n,sc:{}}))};tp=newTp();savePad();renderPad()});return}
- if(e.target.closest('#padfin')){record(pad.players,'pad',pad.id,pad.note);pad=null;savePad();buzzPattern([0,80]);chime();toast('In der Historie gespeichert');renderPad();return}
+ if(e.target.closest('#padfin')){record(pad.players,'pad',pad.id,pad.note);pad=null;savePad();chime();toast('In der Historie gespeichert');renderPad();return}
  const b=e.target.closest('button[data-k]');if(!b)return;
  const p=pad.players[+b.dataset.p],k=b.dataset.k;
  pickCtx={p:+b.dataset.p,k};
@@ -446,7 +434,7 @@ $('vals').addEventListener('click',e=>{
   tp=newTp((pi+1)%pad.players.length);tpReview=r?Object.assign({name:p.name},r):null;
  }
  p.sc[k]=v;
- savePad();buzz(10);closePicker();renderPad();
+ savePad();closePicker();renderPad();
  snack(`${pad.players.length>1?p.name+': ':''}${NAME[k]} ${v}`,snap);
 });
 $('pickclr').addEventListener('click',()=>{if(!pickCtx)return;const snap=padSnap(),p=pad.players[pickCtx.p],k=pickCtx.k;delete p.sc[k];savePad();closePicker();renderPad();snack(`${NAME[k]} gelöscht`,snap)});
@@ -492,12 +480,12 @@ $('tpfaces').addEventListener('click',e=>{
  const b=e.target.closest('[data-v]');if(!b)return;tpReview=null;
  let i=tp.dice.indexOf(0);
  if(i<0){tp.dice=[0,0,0,0,0];tp.kept=[0,0,0,0,0];i=0}
- tp.dice[i]=+b.dataset.v;buzz(6);clack(0,.2,2600);renderPadTip();
+ tp.dice[i]=+b.dataset.v;clack(0,.2,2600);renderPadTip();
 });
-$('tpdice').addEventListener('click',e=>{const b=e.target.closest('.mini');if(!b||b.classList.contains('empty'))return;const i=[...$('tpdice').children].indexOf(b);tp.dice[i]=0;tp.kept[i]=0;buzz(6);renderPadTip()});
-$('tpclear').addEventListener('click',()=>{tp.dice=[0,0,0,0,0];tp.kept=[0,0,0,0,0];buzz(6);renderPadTip()});
+$('tpdice').addEventListener('click',e=>{const b=e.target.closest('.mini');if(!b||b.classList.contains('empty'))return;const i=[...$('tpdice').children].indexOf(b);tp.dice[i]=0;tp.kept[i]=0;renderPadTip()});
+$('tpclear').addEventListener('click',()=>{tp.dice=[0,0,0,0,0];tp.kept=[0,0,0,0,0];renderPadTip()});
 $('tpnext').addEventListener('click',()=>{
- if(tpAdv){const k=tpAdv;tp.dice=tp.dice.map((v,i)=>k.includes(i)?v:0);tp.kept=tp.dice.map(v=>v?1:0);tp.roll++;buzz(8);renderPadTip();return}
+ if(tpAdv){const k=tpAdv;tp.dice=tp.dice.map((v,i)=>k.includes(i)?v:0);tp.kept=tp.dice.map(v=>v?1:0);tp.roll++;renderPadTip();return}
  if(tpPick&&pad){
   // Empfohlenen Wert in den Block übernehmen, dann nächste Runde für den nächsten Spieler
   const snap=padSnap(),i=tp.p,{k,pts}=tpPick,pl=pad.players[i];
@@ -507,12 +495,12 @@ $('tpnext').addEventListener('click',()=>{
   renderPad();
   const cell=document.querySelector(`#padbody button[data-p="${i}"][data-k="${k}"]`);
   if(cell)cell.classList.add('flash');
-  buzzPattern([0,80]);if(pts)chime();
+  if(pts)chime();
   snack(`${pad.players.length>1?pl.name+': ':''}${NAME[k]} ${pts}`,snap);
   return;
  }
  tp=newTp(pad?(tp.p+1)%pad.players.length:0);
- buzz(8);renderPad();
+ renderPad();
 });
 $('tproll').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tp.roll=+b.dataset.r;renderPadTip()});
 $('tpplayer').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tp=newTp(+b.dataset.p);renderPad()});
@@ -526,7 +514,7 @@ function snack(text,snap){
 }
 $('snackundo').addEventListener('click',()=>{
  if(!snackUndo)return;pad=snackUndo.pad;tp=snackUndo.tp;snackUndo=null;tpReview=null;
- savePad();$('snack').classList.remove('show');buzz(10);renderPad();toast('Rückgängig gemacht');
+ savePad();$('snack').classList.remove('show');renderPad();toast('Rückgängig gemacht');
 });
 
 // Tipp-Rechner als Fenster über dem Block
@@ -537,7 +525,7 @@ function tipSheet(open){
  else{tpHome.insertBefore(sec,tpNext);$('tpsheet').classList.remove('show')}
  $('tpclose').hidden=!open;
 }
-$('tpopen').addEventListener('click',()=>{tipSheet(true);buzz(6)});
+$('tpopen').addEventListener('click',()=>{tipSheet(true);});
 $('tpclose').addEventListener('click',()=>tipSheet(false));
 $('tpsheet').addEventListener('click',e=>{if(e.target.id==='tpsheet')tipSheet(false)});
 
@@ -572,12 +560,12 @@ function renderHist(){
 }
 $('hist').addEventListener('click',e=>{
  const b=e.target.closest('.h');if(!b)return;const id=b.dataset.id;
- if(histSel){histSel.has(id)?histSel.delete(id):histSel.add(id);buzz(6)}
+ if(histSel){histSel.has(id)?histSel.delete(id):histSel.add(id);}
  else openHist=openHist===id?null:id;
  renderHist();
 });
 $('histq').addEventListener('input',e=>{histQ=e.target.value;renderHist()});
-$('histsel').addEventListener('click',()=>{histSel=new Set();openHist=null;buzz(8);renderHist()});
+$('histsel').addEventListener('click',()=>{histSel=new Set();openHist=null;renderHist()});
 $('seldone').addEventListener('click',()=>{histSel=null;renderHist()});
 $('selall').addEventListener('click',()=>{const h=visibleHist(),allOn=h.length&&h.every(g=>histSel.has(g.id));h.forEach(g=>allOn?histSel.delete(g.id):histSel.add(g.id));renderHist()});
 const selected=()=>hist().filter(g=>histSel&&histSel.has(g.id));
@@ -590,7 +578,7 @@ $('selshare').addEventListener('click',()=>{
 $('selexport').addEventListener('click',()=>{const gs=selected();if(gs.length)exportGames(gs)});
 $('seldel').addEventListener('click',()=>{
  const n=histSel.size;if(!n||!confirm(`${n} ${n===1?'Spiel':'Spiele'} löschen? Das lässt sich nicht rückgängig machen.`))return;
- store.set('wp-hist',hist().filter(g=>!histSel.has(g.id)));histSel=new Set();buzz(10);renderHist();
+ store.set('wp-hist',hist().filter(g=>!histSel.has(g.id)));histSel=new Set();renderHist();
 });
 $('histimp').addEventListener('click',()=>$('importfile').click());
 $('hist').addEventListener('input',e=>{const t=e.target.closest('textarea.note');if(!t)return;setNote(t.dataset.id,t.value);
@@ -681,7 +669,7 @@ $('importfile').addEventListener('change',async e=>{
   byId.set(g.id,g);h.push(g);added++;
  }
  h.sort((a,b)=>b.t-a.t);store.set('wp-hist',h.slice(0,MAXHIST));
- buzz(10);if(!$('v-hist').hidden)renderHist();else renderTop();
+ if(!$('v-hist').hidden)renderHist();else renderTop();
  toast(added?`${added} ${added===1?'Spiel':'Spiele'} übernommen`:notes?`${notes} Notizen ergänzt`:'Nichts Neues dabei',2200);
  if(bad)setTimeout(()=>toast(`${bad} ungültige Einträge übersprungen`,2200),2300);
 });
@@ -703,7 +691,7 @@ async function toggleShake(){
     if(r!=='granted'){toast('Bewegung nicht erlaubt');return}
    }
   }catch(e){toast('Schütteln geht hier nicht');return}
-  addEventListener('devicemotion',onMotion);shakeOn=true;buzz(12);toast('Schütteln an');
+  addEventListener('devicemotion',onMotion);shakeOn=true;toast('Schütteln an');
  }else{removeEventListener('devicemotion',onMotion);shakeOn=false;lastMag=null}
  shk.setAttribute('aria-pressed',shakeOn);
 }
