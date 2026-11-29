@@ -23,6 +23,8 @@ Modi haben ihr eigenes laufendes Spiel.
 - **Notizblock**: Punkte eines Spiels mit echten Würfeln eintragen, die App rechnet
   zusammen. Mit Tipp-Rechner für die echten Würfel: Augenzahlen antippen, „Nächster
   Wurf“ behält die empfohlenen Würfel, sodass nur die neu gewürfelten einzugeben sind.
+  „Ins Feld eintragen“ übernimmt den empfohlenen Wert in den Block; beim Antippen eines
+  Felds ist der Wert aus den eingegebenen Würfeln markiert.
 - **Historie**: alle beendeten Spiele aus allen Modi, mit Einzelwertung und Notiz
   (z. B. Ort oder Besonderheiten); die Notiz lässt sich am Spielende, im Notizblock
   oder nachträglich in der Historie eintragen
