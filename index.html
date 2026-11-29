@@ -119,6 +119,87 @@ canvas#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-in
 .toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 18px);transform:translate(-50%,-30px);opacity:0;z-index:7;
  background:var(--brass);color:#3a1a05;font:400 22px "Lilita One",sans-serif;padding:10px 22px;border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.3);transition:.35s cubic-bezier(.2,.8,.3,1.3);pointer-events:none;white-space:nowrap}
 .toast.show{transform:translate(-50%,0);opacity:1}
+/* ---------- Extras-Modus ---------- */
+[hidden]{display:none!important}
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;margin:0 0 12px;border-radius:14px;background:var(--card);border:1px solid var(--line)}
+.tabs button{height:40px;border:0;border-radius:10px;background:transparent;color:var(--mute);font:800 13px Nunito,sans-serif;cursor:pointer;padding:0 4px}
+.tabs button[aria-selected=true]{background:var(--felt);color:var(--ivory)}
+.players{display:flex;gap:6px;overflow-x:auto;margin:0 0 10px;padding:2px;scrollbar-width:none}
+.players::-webkit-scrollbar{display:none}
+.chip{flex:none;display:flex;align-items:baseline;gap:6px;height:38px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:700 14px Nunito,sans-serif;cursor:pointer;white-space:nowrap}
+.chip b{font-variant-numeric:tabular-nums}
+.chip.on{background:var(--brass);border-color:var(--brass);color:#3a1a05}
+.chip.add{color:var(--mute);margin-left:auto}
+.tipbtn{height:62px;border-radius:18px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:700 14px Nunito,sans-serif;padding:0 14px;cursor:pointer}
+.tipbtn[aria-pressed=false]{opacity:.55}
+.advice{display:block;width:100%;text-align:left;margin:-6px 0 16px;padding:12px 14px;border-radius:16px;border:1px dashed var(--brass2);background:light-dark(#fbf3e6,#2a1c16);color:var(--ink);font:700 15px Nunito,sans-serif;cursor:pointer}
+.advice small{display:block;font-weight:600;font-size:13px;color:var(--mute);margin-top:2px}
+.advice .dv{font-variant-numeric:tabular-nums}
+.die.adv .tag{opacity:1;color:#f3d9dd}
+.die.adv:not(.held) .f{box-shadow:inset 0 0 0 3px #f3d9dd,inset -3px -4px 8px rgba(120,90,60,.25)}
+.row.adv{box-shadow:inset 0 0 0 2px var(--brass)}
+.card{background:var(--card);border-radius:20px;border:1px solid var(--line);padding:14px;box-shadow:0 6px 20px rgba(60,20,30,.06);margin:0 0 14px}
+.card h2{font:400 20px "Lilita One",sans-serif;margin:0 0 10px}
+.cardhead{display:flex;align-items:center;gap:8px;margin:0 0 10px}.cardhead h2{flex:1;margin:0}
+.btn{height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:700 14px Nunito,sans-serif;padding:0 14px;cursor:pointer}
+.btn:disabled{opacity:.4;cursor:default}
+.empty{color:var(--mute);margin:4px 2px 12px}
+.padwrap{overflow-x:auto;margin:0 -4px}
+table.pad{border-collapse:collapse;width:100%;font-size:14px}
+.pad th,.pad td{padding:2px;border-bottom:1px solid var(--line)}
+.pad thead th{font:800 13px Nunito,sans-serif;color:var(--mute);text-align:center;max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:4px 2px 6px}
+.pad tbody th{text-align:left;font-weight:700;white-space:nowrap;padding-right:8px}
+.pad td button{width:100%;min-width:44px;height:38px;border:0;border-radius:10px;background:light-dark(#fbf3e6,#2a1c16);color:var(--ink);font:800 15px Nunito,sans-serif;font-variant-numeric:tabular-nums;cursor:pointer}
+.pad td button.set{background:transparent}
+.pad tr.sum th,.pad tr.sum td{color:var(--mute);font-size:13px;text-align:center}
+.pad tr.sum th{text-align:left}
+.pad tr.tot th,.pad tr.tot td{font:400 20px "Lilita One",sans-serif;color:var(--ink);text-align:center;border-bottom:0;padding-top:8px}
+.pad tr.tot th{text-align:left}
+.pad td{text-align:center;font-variant-numeric:tabular-nums}
+.minidice{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:10px 0}
+.mini{aspect-ratio:1;border:0;border-radius:18%;padding:16%;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);cursor:pointer;max-width:64px;width:100%;justify-self:center;
+ background:radial-gradient(circle at 30% 25%,#fff 0%,var(--ivory) 55%,#e6dccb 100%);box-shadow:inset 0 0 0 1px rgba(0,0,0,.12),0 2px 4px rgba(0,0,0,.15)}
+.mini i{width:64%;aspect-ratio:1;border-radius:50%;place-self:center;background:var(--pip);visibility:hidden}
+.mini i.on{visibility:visible}
+.mini.red i.on{background:#a3122b}
+.mini.q{color:var(--mute);font:400 26px "Lilita One",sans-serif;display:grid;place-items:center;padding:0}
+.mini.adv{box-shadow:inset 0 0 0 3px var(--brass),0 2px 4px rgba(0,0,0,.15)}
+.seg{display:flex;gap:4px;flex-wrap:wrap;margin:0 0 10px}
+.seg button{flex:1;height:38px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font:700 14px Nunito,sans-serif;cursor:pointer;padding:0 8px}
+.seg button[aria-pressed=true]{background:var(--felt);border-color:var(--felt);color:var(--ivory)}
+.tipout{font-weight:700;min-height:44px}
+.tipout small{display:block;font-weight:600;color:var(--mute);font-size:13px}
+.hist{list-style:none;margin:0;padding:0}
+.hist li{border-bottom:1px solid var(--line)}
+.hist li:last-child{border-bottom:0}
+.hist .h{display:flex;gap:10px;align-items:baseline;width:100%;padding:10px 2px;border:0;background:none;color:var(--ink);text-align:left;font:inherit;cursor:pointer}
+.hist .h span{flex:1}
+.hist .h small{color:var(--mute);font-size:12px;display:block}
+.hist .h b{font:400 22px "Lilita One",sans-serif;font-variant-numeric:tabular-nums}
+.hist .d{padding:0 0 12px}
+.top{list-style:none;margin:0;padding:0;counter-reset:r}
+.top li{display:flex;align-items:baseline;gap:10px;padding:9px 2px;border-bottom:1px solid var(--line)}
+.top li:last-child{border-bottom:0}
+.top li::before{counter-increment:r;content:counter(r)".";width:28px;color:var(--mute);font-weight:800}
+.top li span{flex:1}.top li small{color:var(--mute);font-size:12px;display:block}
+.top li b{font:400 22px "Lilita One",sans-serif;font-variant-numeric:tabular-nums}
+.top li.medal b{color:var(--brass2)}
+.stats{display:flex;gap:8px;margin:0 0 12px}
+.stats div{flex:1;border-radius:14px;background:light-dark(#fbf3e6,#2a1c16);padding:8px 10px;font-size:12px;color:var(--mute);font-weight:700}
+.stats b{display:block;font:400 22px "Lilita One",sans-serif;color:var(--ink)}
+.rank{list-style:none;margin:0 0 18px;padding:0;text-align:left}
+.rank li{display:flex;justify-content:space-between;padding:6px 4px;border-bottom:1px solid var(--line);font-weight:700}
+.rank li b{font-variant-numeric:tabular-nums}
+.setup .nm{display:flex;gap:6px;margin:0 0 8px}
+.setup input{flex:1;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:700 16px Nunito,sans-serif;padding:0 12px;-webkit-user-select:text;user-select:text}
+.setup .nm button{width:44px}
+.setup .addp{width:100%;margin:0 0 16px}
+.link{background:none;border:0;color:var(--mute);font:700 14px Nunito,sans-serif;margin-top:12px;padding:8px;cursor:pointer}
+.vals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0 0 14px}
+.vals button{height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:800 16px Nunito,sans-serif;font-variant-numeric:tabular-nums;cursor:pointer}
+.vals button.cur{background:var(--brass);border-color:var(--brass);color:#3a1a05}
+.panel .sub2{color:var(--mute);font-size:14px;margin:0 0 14px}
+.panel.setup,.panel.pick{max-height:calc(100dvh - 40px);overflow-y:auto}
 @media(max-width:380px){.row{font-size:14px;padding:6px 8px}.cols{gap:4px 8px}}
 @media(prefers-reduced-motion:reduce){.cube{transition-duration:.2s}.die.hop .lift{animation:none}.toast{transition:opacity .2s}}
 </style>
@@ -130,7 +211,18 @@ canvas#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-in
   <button class="iconbtn" id="snd" aria-pressed="true" aria-label="Ton an oder aus">Ton</button>
   <button class="iconbtn" id="hap" aria-pressed="true" aria-label="Vibration an oder aus">Vibration</button>
   <button class="iconbtn" id="shk" aria-pressed="false" aria-label="Schütteln zum Würfeln an oder aus" hidden>Schütteln</button>
+  <button class="iconbtn" id="mode" aria-pressed="false" aria-label="Extras: Mehrspieler, Tipps, Notizblock, Historie">Extras</button>
  </header>
+
+ <nav class="tabs" id="tabs" role="tablist" hidden>
+  <button role="tab" data-tab="game">Spiel</button>
+  <button role="tab" data-tab="pad">Notizblock</button>
+  <button role="tab" data-tab="hist">Historie</button>
+  <button role="tab" data-tab="top">Bestenliste</button>
+ </nav>
+
+ <div id="v-game">
+ <div class="players" id="players" hidden></div>
 
  <section class="tray" aria-label="Würfelbrett">
   <div class="dice" id="dice"></div>
@@ -140,7 +232,9 @@ canvas#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-in
  <div class="controls">
   <button class="roll" id="roll">Würfeln<small>3 Würfe übrig</small></button>
   <button class="undo" id="undo" disabled>Zurück</button>
+  <button class="tipbtn" id="tip" aria-pressed="false" aria-label="Tipp für den besten Zug an oder aus" hidden>Tipp</button>
  </div>
+ <button class="advice" id="advice" hidden></button>
 
  <section class="sheet" aria-label="Punkteblock">
   <div class="cols">
@@ -154,17 +248,67 @@ canvas#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-in
   <div class="best" id="best"></div>
  </section>
  <p class="foot">Würfel antippen zum Festhalten. Nach jedem Wurf ein Feld wählen. Ein Feld ohne Punkte zu wählen bedeutet streichen.</p>
+ </div>
+
+ <div id="v-pad" hidden>
+  <section class="card">
+   <div class="cardhead"><h2>Notizblock</h2><button class="btn" id="padnew">Neuer Block</button></div>
+   <div id="padbody"></div>
+  </section>
+  <section class="card" id="padtip" hidden>
+   <h2>Tipp-Rechner</h2>
+   <p class="empty">Gib deine echten Würfel ein und erfahre den besten Zug. Würfel antippen ändert die Augenzahl.</p>
+   <div class="seg" id="tpplayer"></div>
+   <div class="seg" id="tproll"><button data-r="1">1. Wurf</button><button data-r="2">2. Wurf</button><button data-r="3">3. Wurf</button></div>
+   <div class="minidice" id="tpdice"></div>
+   <div class="tipout" id="tpout"></div>
+  </section>
+ </div>
+
+ <div id="v-hist" hidden>
+  <section class="card">
+   <div class="cardhead"><h2>Historie</h2><button class="btn" id="histclear">Löschen</button></div>
+   <ul class="hist" id="hist"></ul>
+  </section>
+ </div>
+
+ <div id="v-top" hidden>
+  <section class="card">
+   <h2>Bestenliste aller Zeiten</h2>
+   <div class="stats" id="stats"></div>
+   <ol class="top" id="top"></ol>
+  </section>
+ </div>
 </div>
 
 <div class="over" id="over"><div class="panel">
  <h3>Spiel vorbei</h3>
  <div class="big" id="final">0</div>
  <p id="finalmsg"></p>
+ <ol class="rank" id="rank" hidden></ol>
  <button class="roll" id="again">Neues Spiel</button>
+</div></div>
+
+<div class="over" id="setup"><div class="panel setup">
+ <h3 id="setupt">Neues Spiel</h3>
+ <p class="sub2">Bis zu 6 Spieler, gespielt wird reihum an diesem Gerät.</p>
+ <div id="names"></div>
+ <button class="btn addp" id="addp">+ Spieler</button>
+ <button class="roll" id="go">Los geht’s</button>
+ <button class="link" id="setupx">Abbrechen</button>
+</div></div>
+
+<div class="over" id="picker"><div class="panel pick">
+ <h3 id="pickt"></h3>
+ <p class="sub2" id="picks"></p>
+ <div class="vals" id="vals"></div>
+ <button class="btn" id="pickclr">Eintrag löschen</button>
+ <button class="link" id="pickx">Abbrechen</button>
 </div></div>
 <div class="toast" id="toast"></div>
 <canvas id="fx"></canvas>
 
+<script src="solver.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

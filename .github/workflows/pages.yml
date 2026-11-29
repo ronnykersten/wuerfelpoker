@@ -26,7 +26,7 @@ jobs:
       - name: Seite zusammenstellen
         run: |
           mkdir _site
-          cp -r index.html app.js sw.js manifest.webmanifest icons _site/
+          cp -r index.html app.js solver.js strategy.bin sw.js manifest.webmanifest icons _site/
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4

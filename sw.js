@@ -1,8 +1,8 @@
 // Offline-Cache für Würfelpoker.
 // Seite und Skript: zuerst Netz (damit Updates sofort ankommen), sonst Cache.
 // Icons und Schriften: zuerst Cache.
-const CACHE = 'wp-v1';
-const CORE = ['./', 'index.html', 'app.js', 'manifest.webmanifest',
+const CACHE = 'wp-v2';
+const CORE = ['./', 'index.html', 'app.js', 'solver.js', 'strategy.bin', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {
