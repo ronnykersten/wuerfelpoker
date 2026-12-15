@@ -7,6 +7,6 @@
     "build:strategy": "node tools/build-strategy.js"
   },
   "devDependencies": {
-    "playwright": "1.63.0"
+    "playwright": "1.66.0"
   }
 }
